@@ -27,6 +27,7 @@ const TEXT_RULES: ReadonlyArray<readonly [RegExp, string]> = [
   [/Authorization:\s*[^\s,;]+(?:\s+[^\s,;]+)?/gi, 'Authorization: [REDACTED]'],
   [/Cookie:\s*[^\n]+/gi, 'Cookie: [REDACTED]'],
   [/x-device:\s*\S+/gi, 'x-device: [REDACTED]'],
+  [/x-csrftoken:\s*\S+/gi, 'x-csrftoken: [REDACTED]'],
   [/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED]'],
   [/(^|[?&])(t|_csrf_token|token|access_token|api_key|apikey)=([^&\s]+)/gi, '$1$2=[REDACTED]'],
 ];

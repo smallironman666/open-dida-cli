@@ -176,6 +176,36 @@ describe('redirects and failures', () => {
     expect(error.message).not.toContain('SECRET-TOKEN');
   });
 
+  it('redacts credential fields echoed back in a JSON error body', async () => {
+    const { transport } = recordingTransport({
+      status: 400,
+      data: { t: 'cookie-secret', 'X-Csrftoken': 'csrf-secret', message: 'bad request' },
+    });
+    const client = new WebClient(WEB_CREDENTIALS, transport);
+
+    const error = await rejection(client.request({ method: 'GET', path: '/batch/check/0' }));
+
+    expect(error.code).toBe('API');
+    expect(error.message).toContain('[REDACTED]');
+    expect(error.message).toContain('bad request');
+    expect(error.message).not.toContain('cookie-secret');
+    expect(error.message).not.toContain('csrf-secret');
+  });
+
+  it('redacts an x-csrftoken header line in a textual error body', async () => {
+    const { transport } = recordingTransport({
+      status: 403,
+      data: 'x-csrftoken: csrf-secret was rejected',
+    });
+    const client = new WebClient(WEB_CREDENTIALS, transport);
+
+    const error = await rejection(client.request({ method: 'GET', path: '/batch/check/0' }));
+
+    expect(error.code).toBe('API');
+    expect(error.message).toContain('[REDACTED]');
+    expect(error.message).not.toContain('csrf-secret');
+  });
+
   it('keeps only the first 500 characters of an error body', async () => {
     const { transport } = recordingTransport({ status: 500, data: 'x'.repeat(2_000) });
     const client = new OpenApiClient('tok', transport);

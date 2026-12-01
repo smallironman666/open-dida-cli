@@ -1,4 +1,4 @@
-import { redactText } from '../cli/redact.js';
+import { redact, redactText } from '../cli/redact.js';
 import { HttpError, type QueryValue, type RequestSpec, type Transport, type TransportRequest, type TransportResponse } from './types.js';
 
 /**
@@ -38,16 +38,17 @@ function isForeignPath(path: string, prefix: string): boolean {
  * a `..` traversal can move a request to the other channel's credentials.
  */
 export function resolveChannelUrl(channel: ChannelDefinition, path: string): URL {
+  const safePath = redactText(path);
   if (!path.startsWith('/') || path.startsWith('//')) {
     throw new HttpError(
       'AUTH',
-      `${channel.name} requires a site-absolute path, got ${JSON.stringify(path)}`,
+      `${channel.name} requires a site-absolute path, got ${JSON.stringify(safePath)}`,
     );
   }
   if (isForeignPath(path, channel.foreignPathPrefix)) {
     throw new HttpError(
       'AUTH',
-      `${channel.name} cannot call ${channel.foreignPathPrefix} paths: ${path}`,
+      `${channel.name} cannot call ${channel.foreignPathPrefix} paths: ${safePath}`,
     );
   }
 
@@ -56,7 +57,7 @@ export function resolveChannelUrl(channel: ChannelDefinition, path: string): URL
     url.origin === TICKTICK_ORIGIN &&
     (url.pathname === channel.basePath || url.pathname.startsWith(`${channel.basePath}/`));
   if (!onChannel) {
-    throw new HttpError('AUTH', `${channel.name} path escapes ${channel.basePath}: ${path}`);
+    throw new HttpError('AUTH', `${channel.name} path escapes ${channel.basePath}: ${safePath}`);
   }
   return url;
 }
@@ -102,13 +103,17 @@ function snippet(data: unknown): string {
   if (typeof data === 'string') {
     text = data;
   } else {
+    // Structured bodies can echo credential fields under their own names, so
+    // redact by key before serialising; text rules alone would miss them.
+    const redacted = redact(data);
     try {
-      text = JSON.stringify(data) ?? String(data);
+      text = JSON.stringify(redacted) ?? String(redacted);
     } catch {
-      text = String(data);
+      text = String(redacted);
     }
   }
-  return redactText(text.slice(0, MAX_ERROR_BODY_CHARS));
+  // Redact first, truncate second: a credential never survives at the cut.
+  return redactText(text).slice(0, MAX_ERROR_BODY_CHARS);
 }
 
 function interpretResponse(request: TransportRequest, response: TransportResponse): unknown {
