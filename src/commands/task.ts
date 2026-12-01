@@ -3,17 +3,27 @@ import type { CommandContext } from '../cli/context.js';
 import {
   assertValidDate,
   buildProjectTasks,
+  buildTaskAbandon,
+  buildTaskAssign,
+  buildTaskComplete,
   buildTaskCompleted,
+  buildTaskCreate,
   buildTaskFilter,
   buildTaskGet,
+  buildTaskMove,
   buildTaskSearch,
+  buildTaskUnassign,
+  buildTaskUpdate,
   listAllTasks,
   pickTaskFields,
   type Task,
+  type TaskCreateInput,
   type TaskFilter,
   type TaskSearchInput,
+  type TaskUpdateInput,
 } from '../domains/task.js';
-import { failFrom, openApiFor, type CommandDeps } from './support.js';
+import { assertProjectExists, verifyTaskFields } from '../http/verify.js';
+import { executeOrDryRun, failFrom, openApiFor, type CommandDeps } from './support.js';
 
 function splitCsv(value: string | undefined): string[] | undefined {
   if (value === undefined) {
@@ -25,6 +35,66 @@ function splitCsv(value: string | undefined): string[] | undefined {
 
 function splitNumbers(value: string | undefined): number[] | undefined {
   return splitCsv(value)?.map((part) => Number(part));
+}
+
+function parseDateOption(value: string | undefined, field: string): string | null | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (['null', 'none', ''].includes(value.toLowerCase())) {
+    return null;
+  }
+  assertValidDate(value, field);
+  return value;
+}
+
+function parseItems(value: string | undefined): unknown[] | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  if (trimmed.startsWith('[')) {
+    return JSON.parse(trimmed) as unknown[];
+  }
+  return trimmed.split(',').map((title) => title.trim()).filter((title) => title.length > 0).map((title) => ({ title }));
+}
+
+function optionalNumber(value: string | undefined): number | undefined {
+  return value === undefined ? undefined : Number(value);
+}
+
+function taskWriteFields(options: Record<string, unknown>): Partial<TaskCreateInput> & {
+  status?: number;
+  completedTime?: string;
+  columnId?: string;
+  columnName?: string;
+} {
+  return {
+    parentId: options.parentId as string | undefined,
+    content: options.content as string | undefined,
+    desc: options.desc as string | undefined,
+    isAllDay: options.allDay as boolean | undefined,
+    startDate: parseDateOption(options.startDate as string | undefined, '--start-date'),
+    dueDate: parseDateOption(options.dueDate as string | undefined, '--due-date'),
+    timeZone: options.timeZone as string | undefined,
+    reminders: splitCsv(options.reminders as string | undefined),
+    repeatFlag: options.repeat as string | undefined,
+    repeatFrom: options.repeatFrom as string | undefined,
+    priority: optionalNumber(options.priority as string | undefined),
+    sortOrder: optionalNumber(options.sortOrder as string | undefined),
+    items: parseItems(options.items as string | undefined),
+    tags: splitCsv(options.tags as string | undefined),
+    status: optionalNumber(options.status as string | undefined),
+    completedTime: parseDateOption(options.completedTime as string | undefined, '--completed-time') ?? undefined,
+    columnId: options.columnId as string | undefined,
+    columnName: options.columnName as string | undefined,
+  };
+}
+
+function definedOnly<T extends object>(value: T): T {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, item]) => item !== undefined),
+  ) as T;
 }
 
 function tasksFromData(payload: unknown): Task[] {
@@ -157,6 +227,234 @@ export function registerTask(
           }),
         );
         ctx.printOk(command, data);
+      } catch (error) {
+        failFrom(ctx, command, error);
+      }
+    });
+
+  task
+    .command('create')
+    .description('create a task')
+    .requiredOption('--title <title>', 'task title')
+    .requiredOption('--project <projectId>', 'project id')
+    .option('--parent-id <parentId>', 'parent task id')
+    .option('--content <content>', 'task content')
+    .option('--desc <desc>', 'task description')
+    .option('--all-day', 'all-day task')
+    .option('--start-date <date>', 'start date')
+    .option('--due-date <date>', 'due date')
+    .option('--time-zone <tz>', 'time zone')
+    .option('--reminders <triggers>', 'reminder triggers, comma separated')
+    .option('--repeat <rule>', 'repeat rule (RRULE)')
+    .option('--repeat-from <mode>', 'repeat mode 0|1|2')
+    .option('--priority <n>', 'priority 0|1|3|5')
+    .option('--sort-order <n>', 'sort order')
+    .option('--items <json|csv>', 'checklist items')
+    .option('--tags <tags>', 'tags, comma separated')
+    .action(async (options: Record<string, unknown>) => {
+      const command = 'task create';
+      try {
+        const client = openApiFor(ctx, command, deps);
+        const input: TaskCreateInput = {
+          ...(definedOnly(taskWriteFields(options)) as Partial<TaskCreateInput>),
+          title: options.title as string,
+          projectId: options.project as string,
+        };
+        const spec = buildTaskCreate(input);
+        if (!ctx.dryRun) {
+          await assertProjectExists(client, input.projectId, { envInboxId: deps.inboxId });
+        }
+        const result = await executeOrDryRun<Task>(ctx, command, client, spec);
+        if (result.dryRun) {
+          return;
+        }
+        await verifyTaskFields(client, input.projectId, result.data.id, {
+          projectId: input.projectId,
+        });
+        ctx.printOk(command, result.data);
+      } catch (error) {
+        failFrom(ctx, command, error);
+      }
+    });
+
+  task
+    .command('update')
+    .description('update a task')
+    .argument('<taskId>')
+    .requiredOption('--project <projectId>', 'project id')
+    .option('--parent-id <parentId>', 'parent task id')
+    .option('--title <title>', 'task title')
+    .option('--content <content>', 'task content')
+    .option('--desc <desc>', 'task description')
+    .option('--all-day', 'all-day task')
+    .option('--no-all-day', 'clear the all-day flag')
+    .option('--start-date <date>', 'start date; null clears')
+    .option('--due-date <date>', 'due date; null clears')
+    .option('--time-zone <tz>', 'time zone')
+    .option('--reminders <triggers>', 'reminder triggers, comma separated')
+    .option('--repeat <rule>', 'repeat rule (RRULE)')
+    .option('--repeat-from <mode>', 'repeat mode 0|1|2')
+    .option('--priority <n>', 'priority 0|1|3|5')
+    .option('--sort-order <n>', 'sort order')
+    .option('--status <n>', 'status; use --status=-1 for abandon')
+    .option('--completed-time <date>', 'completion time')
+    .option('--items <json|csv>', 'checklist items')
+    .option('--tags <tags>', 'tags, comma separated')
+    .option('--column-id <columnId>', 'column id')
+    .option('--column-name <name>', 'column name')
+    .action(async (taskId: string, options: Record<string, unknown>) => {
+      const command = 'task update';
+      try {
+        const client = openApiFor(ctx, command, deps);
+        const projectId = options.project as string;
+        const fields = definedOnly(taskWriteFields(options));
+        let merged = fields;
+        if (!ctx.dryRun) {
+          const existing = await client.request<Task>(buildTaskGet(projectId, taskId));
+          merged = {
+            repeatFlag: fields.repeatFlag ?? existing.repeatFlag,
+            startDate: fields.startDate ?? existing.startDate,
+            dueDate: fields.dueDate ?? existing.dueDate,
+            ...fields,
+          };
+        }
+        const input: TaskUpdateInput = { ...merged, id: taskId, projectId };
+        const result = await executeOrDryRun<Task>(ctx, command, client, buildTaskUpdate(input));
+        if (!result.dryRun) {
+          ctx.printOk(command, result.data);
+        }
+      } catch (error) {
+        failFrom(ctx, command, error);
+      }
+    });
+
+  task
+    .command('complete')
+    .description('complete a task')
+    .argument('<projectId>')
+    .argument('<taskId>')
+    .action(async (projectId: string, taskId: string) => {
+      const command = 'task complete';
+      try {
+        const client = openApiFor(ctx, command, deps);
+        const result = await executeOrDryRun(
+          ctx,
+          command,
+          client,
+          buildTaskComplete(projectId, taskId),
+        );
+        if (!result.dryRun) {
+          ctx.printOk(command, { completed: true, projectId, taskId });
+        }
+      } catch (error) {
+        failFrom(ctx, command, error);
+      }
+    });
+
+  task
+    .command('abandon')
+    .description('abandon a task by setting status to -1')
+    .argument('<projectId>')
+    .argument('<taskId>')
+    .action(async (projectId: string, taskId: string) => {
+      const command = 'task abandon';
+      try {
+        const client = openApiFor(ctx, command, deps);
+        const result = await executeOrDryRun(
+          ctx,
+          command,
+          client,
+          buildTaskAbandon(taskId, projectId),
+        );
+        if (!result.dryRun) {
+          ctx.printOk(command, { abandoned: true, projectId, taskId });
+        }
+      } catch (error) {
+        failFrom(ctx, command, error);
+      }
+    });
+
+  task
+    .command('move')
+    .description('move tasks between projects')
+    .requiredOption('--from <projectId...>', 'source project ids')
+    .requiredOption('--to <projectId...>', 'target project ids')
+    .requiredOption('--task <taskId...>', 'task ids')
+    .action(async (options: { from: string[]; to: string[]; task: string[] }) => {
+      const command = 'task move';
+      try {
+        if (options.from.length !== options.to.length || options.from.length !== options.task.length) {
+          ctx.fail(command, {
+            code: 'USAGE',
+            message: '--from, --to and --task must have the same number of values',
+          });
+        }
+        const client = openApiFor(ctx, command, deps);
+        if (!ctx.dryRun) {
+          for (const projectId of [...options.from, ...options.to]) {
+            await assertProjectExists(client, projectId, { envInboxId: deps.inboxId });
+          }
+        }
+        const moves = options.from.map((fromProjectId, index) => ({
+          fromProjectId,
+          toProjectId: options.to[index],
+          taskId: options.task[index],
+        }));
+        const result = await executeOrDryRun(ctx, command, client, buildTaskMove(moves));
+        if (!result.dryRun) {
+          ctx.printOk(command, result.data);
+        }
+      } catch (error) {
+        failFrom(ctx, command, error);
+      }
+    });
+
+  task
+    .command('assign')
+    .description('assign a task to a project member')
+    .requiredOption('--project <projectId>', 'project id')
+    .requiredOption('--task <taskId>', 'task id')
+    .requiredOption('--assignee <username>', 'member username')
+    .action(async (options: { project: string; task: string; assignee: string }) => {
+      const command = 'task assign';
+      try {
+        const client = openApiFor(ctx, command, deps);
+        const result = await executeOrDryRun(
+          ctx,
+          command,
+          client,
+          buildTaskAssign({
+            projectId: options.project,
+            taskId: options.task,
+            assigneeUsername: options.assignee,
+          }),
+        );
+        if (!result.dryRun) {
+          ctx.printOk(command, result.data);
+        }
+      } catch (error) {
+        failFrom(ctx, command, error);
+      }
+    });
+
+  task
+    .command('unassign')
+    .description('remove a task assignment')
+    .requiredOption('--project <projectId>', 'project id')
+    .requiredOption('--task <taskId>', 'task id')
+    .action(async (options: { project: string; task: string }) => {
+      const command = 'task unassign';
+      try {
+        const client = openApiFor(ctx, command, deps);
+        const result = await executeOrDryRun(
+          ctx,
+          command,
+          client,
+          buildTaskUnassign({ projectId: options.project, taskId: options.task }),
+        );
+        if (!result.dryRun) {
+          ctx.printOk(command, result.data);
+        }
       } catch (error) {
         failFrom(ctx, command, error);
       }

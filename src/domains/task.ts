@@ -41,6 +41,51 @@ export interface CompletedFilter {
   projectIds?: string[];
 }
 
+export interface TaskCreateInput {
+  title: string;
+  projectId: string;
+  parentId?: string;
+  content?: string;
+  desc?: string;
+  isAllDay?: boolean;
+  startDate?: string | null;
+  dueDate?: string | null;
+  timeZone?: string;
+  reminders?: string[];
+  repeatFlag?: string;
+  repeatFrom?: string;
+  priority?: number;
+  sortOrder?: number;
+  items?: unknown[];
+  tags?: string[];
+}
+
+export interface TaskUpdateInput extends Partial<TaskCreateInput> {
+  id: string;
+  projectId: string;
+  status?: number;
+  completedTime?: string;
+  columnId?: string;
+  columnName?: string;
+}
+
+export interface TaskMoveInput {
+  fromProjectId: string;
+  toProjectId: string;
+  taskId: string;
+}
+
+export interface TaskAssignInput {
+  projectId: string;
+  taskId: string;
+  assigneeUsername: string;
+}
+
+export interface TaskUnassignInput {
+  projectId: string;
+  taskId: string;
+}
+
 export function buildTaskGet(projectId: string, taskId: string): RequestSpec {
   return { method: 'GET', path: `/project/${projectId}/task/${taskId}` };
 }
@@ -140,4 +185,41 @@ export function assertValidDate(value: string | undefined, field: string): void 
 export function pickTaskFields(task: Task): Partial<Task> {
   const keys: Array<keyof Task> = ['id', 'title', 'projectId', 'status', 'dueDate', 'tags'];
   return Object.fromEntries(keys.filter((key) => task[key] !== undefined).map((key) => [key, task[key]]));
+}
+
+
+export function buildTaskCreate(input: TaskCreateInput): RequestSpec {
+  return { method: 'POST', path: '/task', body: input };
+}
+
+export function buildTaskUpdate(input: TaskUpdateInput): RequestSpec {
+  return { method: 'POST', path: `/task/${input.id}`, body: input };
+}
+
+export function buildTaskComplete(projectId: string, taskId: string): RequestSpec {
+  return { method: 'POST', path: `/project/${projectId}/task/${taskId}/complete` };
+}
+
+export function buildTaskAbandon(taskId: string, projectId?: string): RequestSpec {
+  return {
+    method: 'POST',
+    path: `/task/${taskId}`,
+    body: compact({ id: taskId, projectId, status: -1 }),
+  };
+}
+
+export function buildTaskMove(input: TaskMoveInput | TaskMoveInput[]): RequestSpec {
+  return {
+    method: 'POST',
+    path: '/task/move',
+    body: Array.isArray(input) ? input : [input],
+  };
+}
+
+export function buildTaskAssign(input: TaskAssignInput): RequestSpec {
+  return { method: 'POST', path: '/task/assign', body: input };
+}
+
+export function buildTaskUnassign(input: TaskUnassignInput): RequestSpec {
+  return { method: 'POST', path: '/task/unassign', body: input };
 }
