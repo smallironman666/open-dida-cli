@@ -1,4 +1,16 @@
-import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  closeSync,
+  fsyncSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { configDir } from './paths.js';
 
@@ -57,15 +69,47 @@ function readCredentialFile(name: string): Record<string, unknown> | undefined {
   }
 }
 
-function writeCredentialFile(name: string, data: Record<string, string>): void {
+/**
+ * Returns the config directory, tightened to owner-only access. A symlink or a
+ * non-directory at that path is refused: writing credentials through an
+ * attacker-controlled link would deposit them somewhere else entirely.
+ */
+function ensureConfigDir(): string {
   const dir = configDir();
   mkdirSync(dir, { recursive: true, mode: DIR_MODE });
 
-  const file = join(dir, name);
-  writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`, { mode: FILE_MODE });
-  // `mode` only applies when the file is created; re-assert it so a file left
-  // behind with looser permissions is tightened on the next save.
-  chmodSync(file, FILE_MODE);
+  const stats = lstatSync(dir);
+  if (stats.isSymbolicLink() || !stats.isDirectory()) {
+    throw new Error(`config path is not a directory: ${dir}`);
+  }
+
+  // `mode` is ignored when the directory already existed.
+  chmodSync(dir, DIR_MODE);
+  return dir;
+}
+
+function writeCredentialFile(name: string, data: Record<string, string>): void {
+  const dir = ensureConfigDir();
+  const content = `${JSON.stringify(data, null, 2)}\n`;
+
+  // Stage the file in a fresh directory next to the target and rename it into
+  // place. The rename replaces a pre-existing symlink rather than writing
+  // through it, and the target never appears with partial content.
+  const stagingDir = mkdtempSync(join(dir, '.staging-'));
+  try {
+    const stagedFile = join(stagingDir, name);
+    const fd = openSync(stagedFile, 'wx', FILE_MODE);
+    try {
+      writeSync(fd, content);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    chmodSync(stagedFile, FILE_MODE);
+    renameSync(stagedFile, join(dir, name));
+  } finally {
+    rmSync(stagingDir, { recursive: true, force: true });
+  }
 }
 
 function clearCredentialFile(name: string): void {

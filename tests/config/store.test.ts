@@ -1,4 +1,16 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -124,6 +136,44 @@ describe('openapi token store', () => {
 
   it('tolerates clearing a token that was never stored', () => {
     expect(() => clearOpenapiToken()).not.toThrow();
+  });
+});
+
+describe('credential file hardening', () => {
+  it('tightens an existing config directory to 0700', () => {
+    mkdirSync(configDir(), { recursive: true, mode: 0o755 });
+    chmodSync(configDir(), 0o755);
+    expect(modeOf(configDir())).toBe(0o755);
+
+    saveOpenapiToken('token-1');
+
+    expect(modeOf(configDir())).toBe(0o700);
+  });
+
+  it('replaces a symlinked credential file instead of writing through it', () => {
+    mkdirSync(configDir(), { recursive: true });
+    const target = join(home, 'target.json');
+    writeFileSync(target, '{"token":"untouched"}', { mode: 0o644 });
+    symlinkSync(target, openapiFile());
+
+    saveOpenapiToken('fresh');
+
+    expect(lstatSync(openapiFile()).isSymbolicLink()).toBe(false);
+    expect(modeOf(openapiFile())).toBe(0o600);
+    expect(readFileSync(target, 'utf8')).toBe('{"token":"untouched"}');
+    expect(loadOpenapiToken()).toBe('fresh');
+    // No temporary files or directories are left behind.
+    expect(readdirSync(configDir())).toEqual(['openapi.json']);
+  });
+
+  it('refuses to use a config path that is a symlink', () => {
+    const realDir = join(home, 'real-config');
+    mkdirSync(realDir, { recursive: true });
+    mkdirSync(join(home, '.config'), { recursive: true });
+    symlinkSync(realDir, configDir());
+
+    expect(() => saveOpenapiToken('token-1')).toThrow(/not a directory/);
+    expect(readdirSync(realDir)).toEqual([]);
   });
 });
 

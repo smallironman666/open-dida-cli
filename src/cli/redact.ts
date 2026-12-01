@@ -1,4 +1,5 @@
 const REDACTED = '[REDACTED]';
+const CIRCULAR = '[Circular]';
 
 /**
  * Object keys whose values must never be printed. Keys are compared by their
@@ -16,33 +17,82 @@ const SENSITIVE_KEYS: ReadonlySet<string> = new Set([
   'device',
 ]);
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
+/** Values that carry no credential fields and must keep their identity. */
+function isPassThrough(value: object): boolean {
+  return (
+    value instanceof Date ||
+    value instanceof RegExp ||
+    Buffer.isBuffer(value) ||
+    value instanceof Uint8Array
+  );
 }
 
-function redactValue(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map(redactValue);
-  }
-  if (!isPlainObject(value)) {
-    return value;
+function isSensitive(key: string): boolean {
+  return SENSITIVE_KEYS.has(key.toLowerCase());
+}
+
+function redactProperties(source: object, seen: WeakSet<object>): unknown {
+  const entries = Object.entries(source);
+  if (entries.length === 0) {
+    return source;
   }
 
   const result: Record<string, unknown> = {};
-  for (const [key, entry] of Object.entries(value)) {
-    result[key] = SENSITIVE_KEYS.has(key.toLowerCase()) ? REDACTED : redactValue(entry);
+  for (const [key, entry] of entries) {
+    result[key] = isSensitive(key) ? REDACTED : redactValue(entry, seen);
   }
   return result;
 }
 
 /**
- * Returns a structurally identical copy of `value` with every credential-bearing
- * field replaced by `'[REDACTED]'`. The input is never mutated.
+ * Errors keep their diagnosing fields and have their own enumerable
+ * properties walked, so `err.config.headers` (the axios shape) is covered.
+ */
+function redactError(error: Error, seen: WeakSet<object>): Record<string, unknown> {
+  const result: Record<string, unknown> = {
+    name: error.name,
+    message: error.message,
+    stack: error.stack,
+  };
+
+  for (const [key, entry] of Object.entries(error)) {
+    result[key] = isSensitive(key) ? REDACTED : redactValue(entry, seen);
+  }
+  return result;
+}
+
+function redactValue(value: unknown, seen: WeakSet<object>): unknown {
+  if (typeof value !== 'object' || value === null) {
+    return value;
+  }
+  if (isPassThrough(value)) {
+    return value;
+  }
+  if (seen.has(value)) {
+    return CIRCULAR;
+  }
+
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      return value.map((entry) => redactValue(entry, seen));
+    }
+    if (value instanceof Error) {
+      return redactError(value, seen);
+    }
+    return redactProperties(value, seen);
+  } finally {
+    seen.delete(value);
+  }
+}
+
+/**
+ * Returns a structurally equivalent copy of `value` with every
+ * credential-bearing field replaced by `'[REDACTED]'`. Arrays, plain objects,
+ * class instances and `Error` objects are all walked; `Date`, `RegExp` and
+ * typed arrays keep their identity; reference cycles become `'[Circular]'`.
+ * The input is never mutated.
  */
 export function redact(value: unknown): unknown {
-  return redactValue(value);
+  return redactValue(value, new WeakSet());
 }

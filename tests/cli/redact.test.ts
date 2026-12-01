@@ -68,15 +68,71 @@ describe('redact', () => {
     });
   });
 
-  it('leaves primitives, null and non-plain objects untouched', () => {
-    const when = new Date('2026-12-01T00:00:00.000Z');
-
+  it('leaves primitives and null untouched', () => {
     expect(redact('plain')).toBe('plain');
     expect(redact(42)).toBe(42);
     expect(redact(null)).toBeNull();
     expect(redact(undefined)).toBeUndefined();
     expect(redact(true)).toBe(true);
+  });
+
+  it('keeps dates, regular expressions and byte arrays identical', () => {
+    const when = new Date('2026-12-01T00:00:00.000Z');
+    const pattern = /t=([^;]+)/g;
+    const buffer = Buffer.from('secret');
+    const bytes = new Uint8Array([1, 2, 3]);
+
     expect(redact(when)).toBe(when);
+    expect(redact(pattern)).toBe(pattern);
+    expect(redact(buffer)).toBe(buffer);
+    expect(redact(bytes)).toBe(bytes);
+  });
+
+  it('redacts credentials carried by an Error without losing its diagnosis', () => {
+    const error = Object.assign(new Error('request failed'), {
+      config: { headers: { Authorization: 'Bearer secret', Cookie: 't=secret' } },
+    });
+
+    const result = redact(error) as Record<string, unknown>;
+
+    expect(result).toMatchObject({
+      name: 'Error',
+      message: 'request failed',
+      config: { headers: { Authorization: REDACTED, Cookie: REDACTED } },
+    });
+    expect(JSON.stringify(result)).not.toContain('secret');
+  });
+
+  it('redacts own enumerable properties of a non-plain object into a plain copy', () => {
+    const instance = Object.assign(Object.create({ inherited: 'keep' }), {
+      Authorization: 'Bearer x',
+      id: 1,
+    });
+
+    const result = redact(instance);
+
+    expect(result).toEqual({ Authorization: REDACTED, id: 1 });
+    expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
+  });
+
+  it('returns objects without own enumerable properties as they are', () => {
+    const empty = new Map([['authorization', 'Bearer x']]);
+
+    expect(redact(empty)).toBe(empty);
+  });
+
+  it('marks circular references instead of overflowing the stack', () => {
+    const input: Record<string, unknown> = {
+      id: '1',
+      headers: { Authorization: 'Bearer secret' },
+    };
+    input.self = input;
+
+    const result = redact(input) as Record<string, unknown>;
+
+    expect(result.id).toBe('1');
+    expect(result.self).toBe('[Circular]');
+    expect((result.headers as Record<string, unknown>).Authorization).toBe(REDACTED);
   });
 
   it('does not mutate the input', () => {
