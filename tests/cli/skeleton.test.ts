@@ -30,11 +30,12 @@ describe('cli skeleton', () => {
     expect(io.stderr).toBe('');
   });
 
-  it('shows help and exits 0 when no command is given', async () => {
+  it('shows help when no command is given', async () => {
     const { code, io } = await run([]);
-    expect(code).toBe(0);
-    expect(io.stdout).toContain('Usage: odida');
-    expect(io.stderr).toBe('');
+    expect(code).toBe(1);
+    expect(io.stdout).toBe('');
+    expect(io.stderr).toContain('Usage: odida');
+    expect(io.stderr).not.toContain('"ok":false');
   });
 
   it('uses the short entry name in help output', async () => {
@@ -58,7 +59,7 @@ describe('cli skeleton', () => {
     expect(envelope).toEqual({
       ok: false,
       command: 'bogus',
-      error: { code: 'USAGE', message: 'unknown command: bogus', hint: expect.any(String) },
+      error: { code: 'USAGE', message: "unknown command 'bogus'", hint: expect.any(String) },
     });
   });
 

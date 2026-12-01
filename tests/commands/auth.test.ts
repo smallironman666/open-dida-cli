@@ -324,3 +324,22 @@ describe('auth logout', () => {
     expect(existsSync(openapiFile())).toBe(false);
   });
 });
+
+describe('default wiring', () => {
+  it('mounts auth in the built-in registry', async () => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await runCli(['auth', 'status', '--json'], {
+      stdout: { write: (chunk: string) => out.push(chunk) },
+      stderr: { write: (chunk: string) => err.push(chunk) },
+    });
+
+    expect(code).toBe(0);
+    expect(err.join('')).toBe('');
+    expect(JSON.parse(out.join(''))).toEqual({
+      ok: true,
+      command: 'auth status',
+      data: { openapi: 'none', web: 'none' },
+    });
+  });
+});
