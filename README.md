@@ -1,0 +1,111 @@
+# open-dida-cli
+
+An agent-friendly command line interface for Dida365 (TickTick), with strict
+separation between the official OpenAPI and the private web API.
+
+## Requirements
+
+- Node.js 20 or newer
+- A Dida365 account and either an OpenAPI token or a web session
+
+## Install
+
+```bash
+npm install -g open-dida-cli
+```
+
+Both `odida` and `open-dida` point at the same binary.
+
+## Authentication
+
+Official channel (tasks, projects, tags, comments, habits, focus, calendars,
+countdowns, preferences):
+
+```bash
+printf '%s' "$DIDA365_TOKEN" | odida auth token --token-stdin
+```
+
+Private web channel (smart lists, trash, closed history, statistics, settings,
+tag merge, comment update, `project in-all`):
+
+```bash
+printf '%s' '{"t":"...","csrfToken":"...","device":"..."}' | odida auth web --token-stdin
+```
+
+`auth status` reports whether each channel is configured, without printing any
+credential. Environment variables win over files: `DIDA365_TOKEN`,
+`DIDA_WEB_COOKIE_T`, `DIDA_WEB_CSRF_TOKEN`, `DIDA_WEB_DEVICE`.
+
+## Command overview
+
+```text
+odida auth        token | web | status | logout
+odida inbox       tasks
+odida project     list | get | data | members | create | update | delete | in-all
+                  group list|create|update|delete
+                  column list|create|update
+odida task        get | list | search | filter | completed | create | update |
+                  complete | abandon | delete | move | assign | unassign
+                  comment list|add|delete|update
+odida tag         list | create | update | rename | delete | merge
+odida trash       list
+odida closed      list
+odida stats       general
+odida settings    get
+odida smart-list  list | create | update | delete
+odida habit       get | list | section list | create | update | checkin | checkins
+odida focus       get | list | create | update | delete
+odida calendar    account list | event query
+odida countdown   list
+odida preference  get
+odida batch       create
+```
+
+Run `odida <command> --help` for the exact options. `--json` writes one stable
+envelope per call; writes accept `--dry-run`; destructive commands require
+`--yes`.
+
+## Inbox and project validation
+
+`GET /project` does not include Inbox. `project list` appends it and exposes its
+id as `meta.inboxId`. Task creation validates the target project first, so an
+invalid id cannot silently fall back to Inbox.
+
+## Deletion
+
+`task abandon` sets `status=-1` and is the recommended way to hide a task.
+`task delete` performs the official delete and then reads the task back; when
+the task is still readable it returns `removed: false` and points at `abandon`.
+`trash list` is read-only.
+
+## Official vs private API
+
+The official `/open/v1` channel is stable and documented. The private `/api/v2`
+channel is unversioned and may change without notice; commands that depend on
+it are marked as private in their help and in the skill. They are isolated in a
+separate client and never reuse OpenAPI credentials.
+
+## Security
+
+- Credentials are read from dedicated environment variables or stdin, never
+  from command-line arguments.
+- Stored credential files are created with mode `0600`.
+- Credential values are redacted from errors, debug output and JSON envelopes.
+- The official channel never sends cookies; the private channel never sends an
+  `Authorization` header.
+
+## Development
+
+```bash
+npm ci
+npm run typecheck
+npm test
+npm run build
+```
+
+Tests use synthetic fixtures and an injected transport; they never touch the
+network.
+
+## License
+
+MIT
