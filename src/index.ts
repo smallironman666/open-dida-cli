@@ -12,6 +12,7 @@ import { CliExit, EXIT } from './cli/errors.js';
 import { printErr, type OutputWriter } from './cli/output.js';
 import { registerAuth } from './commands/auth.js';
 import { registerProject } from './commands/project.js';
+import { registerTask } from './commands/task.js';
 
 const requireFromHere = createRequire(import.meta.url);
 const { version: VERSION } = requireFromHere('../package.json') as { version: string };
@@ -24,7 +25,7 @@ const HELP_HINT = `run \`${PROGRAM_NAME} --help\` for usage`;
  * Registration happens before parsing so the context reflects the parsed
  * global switches when an action eventually runs.
  */
-const COMMAND_REGISTRARS: CommandRegistrar[] = [registerAuth, registerProject];
+const COMMAND_REGISTRARS: CommandRegistrar[] = [registerAuth, registerProject, registerTask];
 
 export interface RunCliOptions {
   stdout?: OutputWriter;
