@@ -15,6 +15,11 @@ import { registerProject } from './commands/project.js';
 import { registerTask } from './commands/task.js';
 import { registerTrash } from './commands/trash.js';
 import { registerTag } from './commands/tag.js';
+import { registerHabit } from './commands/habit.js';
+import { registerFocus } from './commands/focus.js';
+import { registerCalendar } from './commands/calendar.js';
+import { registerCountdown } from './commands/countdown.js';
+import { registerPreference } from './commands/preference.js';
 
 const requireFromHere = createRequire(import.meta.url);
 const { version: VERSION } = requireFromHere('../package.json') as { version: string };
@@ -27,7 +32,7 @@ const HELP_HINT = `run \`${PROGRAM_NAME} --help\` for usage`;
  * Registration happens before parsing so the context reflects the parsed
  * global switches when an action eventually runs.
  */
-const COMMAND_REGISTRARS: CommandRegistrar[] = [registerAuth, registerProject, registerTask, registerTrash, registerTag];
+const COMMAND_REGISTRARS: CommandRegistrar[] = [registerAuth, registerProject, registerTask, registerTrash, registerTag, registerHabit, registerFocus, registerCalendar, registerCountdown, registerPreference];
 
 export interface RunCliOptions {
   stdout?: OutputWriter;
@@ -57,6 +62,7 @@ export function buildProgram({
     .option('--yes', 'skip interactive confirmation prompts', false)
     .option('--debug', 'write request diagnostics to stderr', false)
     .argument('[command...]', 'command to run')
+    .showSuggestionAfterError(false)
     .exitOverride()
     .configureOutput({
       writeOut: (text) => {
