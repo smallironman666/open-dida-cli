@@ -128,7 +128,7 @@ describe('openapi token store', () => {
 });
 
 describe('web credential store', () => {
-  const credentials = { cookieT: 'cookie-value', csrfToken: 'csrf-value', device: 'device-value' };
+  const credentials = { t: 'cookie-value', csrfToken: 'csrf-value', device: 'device-value' };
 
   it('returns undefined when nothing is stored', () => {
     expect(loadWebCredentials()).toBeUndefined();
@@ -167,7 +167,7 @@ describe('web credential store', () => {
     process.env.DIDA_WEB_DEVICE = 'env-device';
 
     expect(loadWebCredentials()).toEqual({
-      cookieT: 'env-cookie',
+      t: 'env-cookie',
       csrfToken: 'env-csrf',
       device: 'env-device',
     });

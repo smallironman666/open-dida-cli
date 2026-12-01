@@ -6,8 +6,8 @@ export { configDir } from './paths.js';
 
 /** Web session credentials scraped from the Dida365 web app. */
 export interface WebCredentials {
-  /** Value of the `t` cookie. */
-  cookieT: string;
+  /** Value of the `t` cookie, exported as DIDA_WEB_COOKIE_T. */
+  t: string;
   /** CSRF token sent as `x-csrftoken`. */
   csrfToken: string;
   /** Device identifier sent as `device`. */
@@ -23,7 +23,7 @@ const WEB_FILE = 'web.json';
 
 const OPENAPI_ENV = 'DIDA365_TOKEN';
 const WEB_ENV: Readonly<Record<keyof WebCredentials, string>> = {
-  cookieT: 'DIDA_WEB_COOKIE_T',
+  t: 'DIDA_WEB_COOKIE_T',
   csrfToken: 'DIDA_WEB_CSRF_TOKEN',
   device: 'DIDA_WEB_DEVICE',
 };
@@ -92,19 +92,19 @@ export function clearOpenapiToken(): void {
 export function loadWebCredentials(): WebCredentials | undefined {
   const stored = readCredentialFile(WEB_FILE);
 
-  const cookieT = readEnv(WEB_ENV.cookieT) ?? asNonEmptyString(stored?.cookieT);
+  const t = readEnv(WEB_ENV.t) ?? asNonEmptyString(stored?.t);
   const csrfToken = readEnv(WEB_ENV.csrfToken) ?? asNonEmptyString(stored?.csrfToken);
   const device = readEnv(WEB_ENV.device) ?? asNonEmptyString(stored?.device);
 
-  if (cookieT === undefined || csrfToken === undefined || device === undefined) {
+  if (t === undefined || csrfToken === undefined || device === undefined) {
     return undefined;
   }
-  return { cookieT, csrfToken, device };
+  return { t, csrfToken, device };
 }
 
 export function saveWebCredentials(credentials: WebCredentials): void {
   writeCredentialFile(WEB_FILE, {
-    cookieT: credentials.cookieT,
+    t: credentials.t,
     csrfToken: credentials.csrfToken,
     device: credentials.device,
   });
