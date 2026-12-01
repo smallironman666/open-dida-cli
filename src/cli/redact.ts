@@ -31,6 +31,13 @@ const TEXT_RULES: ReadonlyArray<readonly [RegExp, string]> = [
   [/(^|[?&])(t|_csrf_token|token|access_token|api_key|apikey)=([^&\s]+)/gi, '$1$2=[REDACTED]'],
 ];
 
+/**
+ * `message` and `stack` are scrubbed before the property walk. ES5-style
+ * errors expose them as own enumerable properties, so walking them again
+ * would copy the raw text back over the scrubbed value.
+ */
+const PRE_SCRUBBED_ERROR_KEYS: ReadonlySet<string> = new Set(['message', 'stack']);
+
 /** Values that carry no credential fields and must keep their identity. */
 function isPassThrough(value: object): boolean {
   return (
@@ -94,6 +101,9 @@ function redactError(error: Error, seen: WeakSet<object>): Record<string, unknow
   };
 
   for (const [key, entry] of Object.entries(error)) {
+    if (PRE_SCRUBBED_ERROR_KEYS.has(key)) {
+      continue;
+    }
     result[key] = redactField(key, entry, seen);
   }
   return result;

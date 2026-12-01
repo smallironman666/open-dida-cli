@@ -166,6 +166,25 @@ describe('redact', () => {
     expect(JSON.stringify(result)).not.toContain('access_token=z');
   });
 
+  it('does not let enumerable message or stack overwrite the scrubbed values', () => {
+    const error = new Error();
+    error.message = 'failed https://x?token=SECRET123';
+    error.name = 'Legacy';
+    delete error.stack;
+    error.stack = 'at legacy https://x?token=SECRET456';
+
+    // ES5-style errors expose message/stack as own enumerable properties.
+    expect(Object.keys(error)).toEqual(expect.arrayContaining(['message', 'stack', 'name']));
+
+    const result = redact(error) as Record<string, unknown>;
+
+    expect(String(result.message)).toContain('token=[REDACTED]');
+    expect(String(result.message)).not.toContain('SECRET123');
+    expect(String(result.stack)).toContain('token=[REDACTED]');
+    expect(String(result.stack)).not.toContain('SECRET456');
+    expect(result.name).toBe('Legacy');
+  });
+
   it('leaves ordinary text values untouched', () => {
     expect(redact({ title: 'token=abc 是什么' })).toEqual({ title: 'token=abc 是什么' });
   });
