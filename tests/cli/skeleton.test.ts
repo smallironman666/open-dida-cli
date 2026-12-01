@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { runCli } from '../../src/index';
 import type { CommandRegistrar } from '../../src/cli/context';
@@ -32,8 +33,21 @@ describe('cli skeleton', () => {
   it('shows help and exits 0 when no command is given', async () => {
     const { code, io } = await run([]);
     expect(code).toBe(0);
-    expect(io.stdout).toContain('Usage: open-dida-cli');
+    expect(io.stdout).toContain('Usage: odida');
     expect(io.stderr).toBe('');
+  });
+
+  it('uses the short entry name in help output', async () => {
+    const { code, io } = await run(['--help']);
+    expect(code).toBe(0);
+    expect(io.stdout).toContain('Usage: odida');
+    expect(io.stdout).not.toContain('open-dida-cli');
+  });
+
+  it('points users at the short entry name in the usage hint', async () => {
+    const { io } = await run(['bogus']);
+    expect(JSON.parse(io.stderr).error.hint).toContain('odida --help');
+    expect(JSON.parse(io.stderr).error.hint).not.toContain('open-dida-cli');
   });
 
   it('rejects an unknown command with a USAGE envelope and exit 1', async () => {
@@ -76,7 +90,7 @@ describe('command mounting convention', () => {
     const { code, io } = await run([], [registerPing]);
     expect(code).toBe(1);
     expect(io.stdout).toBe('');
-    expect(io.stderr).toContain('Usage: open-dida-cli');
+    expect(io.stderr).toContain('Usage: odida');
     expect(io.stderr).not.toContain('"ok":false');
   });
 
@@ -137,5 +151,34 @@ describe('command mounting convention', () => {
       command: 'boom',
       error: { code: 'AUTH', message: 'no token stored' },
     });
+  });
+});
+
+describe('package metadata', () => {
+  const pkg = JSON.parse(
+    readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+  ) as {
+    bin?: Record<string, string>;
+    dependencies?: Record<string, string>;
+    engines?: Record<string, string>;
+  };
+  const lock = JSON.parse(
+    readFileSync(new URL('../../package-lock.json', import.meta.url), 'utf8'),
+  ) as { packages?: Record<string, { version?: string; engines?: Record<string, string> }> };
+
+  it('exposes both odida and open-dida entry points', () => {
+    expect(pkg.bin).toEqual({
+      odida: './dist/index.js',
+      'open-dida': './dist/index.js',
+    });
+  });
+
+  it('keeps commander on a major that supports Node 20', () => {
+    expect(pkg.engines?.node).toBe('>=20');
+    expect(pkg.dependencies?.commander).toMatch(/^\^13\./);
+
+    const locked = lock.packages?.['node_modules/commander'];
+    expect(locked?.version).toMatch(/^13\./);
+    expect(locked?.engines?.node).toBe('>=18');
   });
 });

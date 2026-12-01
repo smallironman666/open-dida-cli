@@ -14,7 +14,8 @@ import { printErr, type OutputWriter } from './cli/output.js';
 const requireFromHere = createRequire(import.meta.url);
 const { version: VERSION } = requireFromHere('../package.json') as { version: string };
 
-const HELP_HINT = 'run `open-dida-cli --help` for usage';
+const PROGRAM_NAME = 'odida';
+const HELP_HINT = `run \`${PROGRAM_NAME} --help\` for usage`;
 
 /**
  * Command modules mount themselves here through `registerX(program, ctx)`.
@@ -43,7 +44,7 @@ export function buildProgram({
 }: ProgramSetup): { program: Command; ctx: CommandContext } {
   const program = new Command();
   program
-    .name('open-dida-cli')
+    .name(PROGRAM_NAME)
     .description('Agent-friendly command line interface for Dida365 (TickTick)')
     .version(VERSION, '--version', 'print the version number')
     .option('--json', 'write machine-readable JSON envelopes', false)

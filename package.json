@@ -8,7 +8,8 @@
     "node": ">=20"
   },
   "bin": {
-    "open-dida-cli": "./dist/index.js"
+    "odida": "./dist/index.js",
+    "open-dida": "./dist/index.js"
   },
   "main": "./dist/index.js",
   "exports": {
@@ -30,7 +31,7 @@
     "agent"
   ],
   "dependencies": {
-    "commander": "^15.1.0"
+    "commander": "^13.1.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
