@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { redact } from '../../src/cli/redact';
+import { redact, redactText } from '../../src/cli/redact';
 
 const REDACTED = '[REDACTED]';
 
@@ -142,5 +142,55 @@ describe('redact', () => {
     redact(input);
 
     expect(input).toEqual(snapshot);
+  });
+
+  it('scrubs credentials embedded in an Error message', () => {
+    const error = new Error('failed https://x/open/v1/tag?token=abc&t=def');
+
+    const result = redact(error) as Record<string, unknown>;
+
+    expect(String(result.message)).toContain('?token=[REDACTED]');
+    expect(JSON.stringify(result)).not.toContain('abc');
+    expect(JSON.stringify(result)).not.toContain('def');
+  });
+
+  it('scrubs credentials in url-like fields', () => {
+    const result = redact({
+      config: { url: 'https://x?api_key=k' },
+      link: { href: 'https://x?access_token=z' },
+    }) as Record<string, Record<string, string>>;
+
+    expect(result.config.url).toBe('https://x?api_key=[REDACTED]');
+    expect(result.link.href).toBe('https://x?access_token=[REDACTED]');
+    expect(JSON.stringify(result)).not.toContain('api_key=k');
+    expect(JSON.stringify(result)).not.toContain('access_token=z');
+  });
+
+  it('leaves ordinary text values untouched', () => {
+    expect(redact({ title: 'token=abc 是什么' })).toEqual({ title: 'token=abc 是什么' });
+  });
+});
+
+describe('redactText', () => {
+  it('redacts authorization headers and bare bearer tokens', () => {
+    expect(redactText('Authorization: Bearer xyz')).toBe('Authorization: [REDACTED]');
+    expect(redactText('sent Bearer abc.def now')).toBe('sent Bearer [REDACTED] now');
+  });
+
+  it('redacts cookie and device header lines', () => {
+    expect(redactText('Cookie: t=abc; theme=dark')).toBe('Cookie: [REDACTED]');
+    expect(redactText('x-device: dev-123')).toBe('x-device: [REDACTED]');
+  });
+
+  it('redacts credential query parameters while keeping the url readable', () => {
+    expect(redactText('https://x.a/v1/tag?token=abc&t=def&page=2')).toBe(
+      'https://x.a/v1/tag?token=[REDACTED]&t=[REDACTED]&page=2',
+    );
+    expect(redactText('x?_csrf_token=c&apikey=k')).toBe('x?_csrf_token=[REDACTED]&apikey=[REDACTED]');
+  });
+
+  it('leaves plain prose alone', () => {
+    expect(redactText('the tag is due tomorrow')).toBe('the tag is due tomorrow');
+    expect(redactText('')).toBe('');
   });
 });

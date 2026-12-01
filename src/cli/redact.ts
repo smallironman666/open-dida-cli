@@ -17,6 +17,20 @@ const SENSITIVE_KEYS: ReadonlySet<string> = new Set([
   'device',
 ]);
 
+/**
+ * Free-text rules for credentials that leak through strings rather than
+ * object keys: header lines, bearer tokens and credential query parameters.
+ * The delimiter in front of a query parameter is captured so the URL stays
+ * readable (`?token=[REDACTED]`).
+ */
+const TEXT_RULES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/Authorization:\s*[^\s,;]+(?:\s+[^\s,;]+)?/gi, 'Authorization: [REDACTED]'],
+  [/Cookie:\s*[^\n]+/gi, 'Cookie: [REDACTED]'],
+  [/x-device:\s*\S+/gi, 'x-device: [REDACTED]'],
+  [/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED]'],
+  [/(^|[?&])(t|_csrf_token|token|access_token|api_key|apikey)=([^&\s]+)/gi, '$1$2=[REDACTED]'],
+];
+
 /** Values that carry no credential fields and must keep their identity. */
 function isPassThrough(value: object): boolean {
   return (
@@ -31,6 +45,30 @@ function isSensitive(key: string): boolean {
   return SENSITIVE_KEYS.has(key.toLowerCase());
 }
 
+/** Request addresses carry credentials in the query string. */
+function isUrlKey(key: string): boolean {
+  const lower = key.toLowerCase();
+  return lower.includes('url') || lower.includes('href');
+}
+
+/**
+ * Removes credentials embedded in free text, such as a header line or a URL
+ * query string. Plain prose is left alone.
+ */
+export function redactText(input: string): string {
+  return TEXT_RULES.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), input);
+}
+
+function redactField(key: string, value: unknown, seen: WeakSet<object>): unknown {
+  if (isSensitive(key)) {
+    return REDACTED;
+  }
+  if (typeof value === 'string' && isUrlKey(key)) {
+    return redactText(value);
+  }
+  return redactValue(value, seen);
+}
+
 function redactProperties(source: object, seen: WeakSet<object>): unknown {
   const entries = Object.entries(source);
   if (entries.length === 0) {
@@ -39,7 +77,7 @@ function redactProperties(source: object, seen: WeakSet<object>): unknown {
 
   const result: Record<string, unknown> = {};
   for (const [key, entry] of entries) {
-    result[key] = isSensitive(key) ? REDACTED : redactValue(entry, seen);
+    result[key] = redactField(key, entry, seen);
   }
   return result;
 }
@@ -51,12 +89,12 @@ function redactProperties(source: object, seen: WeakSet<object>): unknown {
 function redactError(error: Error, seen: WeakSet<object>): Record<string, unknown> {
   const result: Record<string, unknown> = {
     name: error.name,
-    message: error.message,
-    stack: error.stack,
+    message: redactText(error.message),
+    stack: error.stack === undefined ? undefined : redactText(error.stack),
   };
 
   for (const [key, entry] of Object.entries(error)) {
-    result[key] = isSensitive(key) ? REDACTED : redactValue(entry, seen);
+    result[key] = redactField(key, entry, seen);
   }
   return result;
 }
