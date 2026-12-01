@@ -24,6 +24,7 @@ import { registerSmartList } from './commands/smart-list.js';
 import { registerClosed } from './commands/closed.js';
 import { registerStats } from './commands/stats.js';
 import { registerSettings } from './commands/settings.js';
+import { registerBatch } from './commands/batch.js';
 
 const requireFromHere = createRequire(import.meta.url);
 const { version: VERSION } = requireFromHere('../package.json') as { version: string };
@@ -36,7 +37,7 @@ const HELP_HINT = `run \`${PROGRAM_NAME} --help\` for usage`;
  * Registration happens before parsing so the context reflects the parsed
  * global switches when an action eventually runs.
  */
-const COMMAND_REGISTRARS: CommandRegistrar[] = [registerAuth, registerProject, registerTask, registerTrash, registerTag, registerHabit, registerFocus, registerCalendar, registerCountdown, registerPreference, registerSmartList, registerClosed, registerStats, registerSettings];
+const COMMAND_REGISTRARS: CommandRegistrar[] = [registerAuth, registerProject, registerTask, registerTrash, registerTag, registerHabit, registerFocus, registerCalendar, registerCountdown, registerPreference, registerSmartList, registerClosed, registerStats, registerSettings, registerBatch];
 
 export interface RunCliOptions {
   stdout?: OutputWriter;

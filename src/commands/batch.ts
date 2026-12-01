@@ -1,0 +1,71 @@
+import { readFileSync } from 'node:fs';
+import type { Command } from 'commander';
+import type { CommandContext } from '../cli/context.js';
+import { runBatch } from '../domains/batch.js';
+import { buildTaskCreate, type Task, type TaskCreateInput } from '../domains/task.js';
+import { assertProjectExists } from '../http/verify.js';
+import { failFrom, openApiFor, type CommandDeps } from './support.js';
+
+const BATCH_LIMIT = 50;
+
+function readItems(path: string): TaskCreateInput[] {
+  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  if (!Array.isArray(parsed)) {
+    throw new Error('batch file must contain a JSON array');
+  }
+  return parsed as TaskCreateInput[];
+}
+
+export function registerBatch(
+  program: Command,
+  ctx: CommandContext,
+  deps: CommandDeps = {},
+): void {
+  const batch = program.command('batch').description('orchestrate individual official requests');
+
+  batch
+    .command('create')
+    .description('create tasks from a JSON array, one official request per item')
+    .requiredOption('--file <path>', 'JSON file containing an array of task inputs')
+    .option('--concurrency <n>', 'parallel requests; defaults to 1', '1')
+    .action(async (options: { file: string; concurrency: string }) => {
+      const command = 'batch create';
+      try {
+        const items = readItems(options.file);
+        if (ctx.dryRun) {
+          ctx.printOk(
+            command,
+            { dryRun: true, requests: items.map((item) => buildTaskCreate(item)) },
+            { count: items.length },
+          );
+          return;
+        }
+        const client = openApiFor(ctx, command, deps);
+        for (const projectId of new Set(items.map((item) => item.projectId))) {
+          await assertProjectExists(client, projectId, { envInboxId: deps.inboxId });
+        }
+        const results = await runBatch(
+          items,
+          async (item) => {
+            const created = await client.request<Task>(buildTaskCreate(item));
+            if (created.projectId !== item.projectId) {
+              throw new Error(
+                `task ${created.id} landed in ${created.projectId} instead of ${item.projectId}`,
+              );
+            }
+            return created;
+          },
+          {
+            limit: BATCH_LIMIT,
+            concurrency: Number(options.concurrency),
+          },
+        );
+        ctx.printOk(command, results, {
+          count: results.length,
+          failed: results.filter((item) => !item.ok).length,
+        });
+      } catch (error) {
+        failFrom(ctx, command, error);
+      }
+    });
+}
