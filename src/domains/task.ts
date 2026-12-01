@@ -172,12 +172,12 @@ export function assertValidDate(value: string | undefined, field: string): void 
   if (!dateOnly.test(value) && !dateTime.test(value)) {
     throw new HttpError(
       'USAGE',
-      `${field} must be YYYY-MM-DD or YYYY-MM-DDTHH:mm:ssZ: ${value}`,
+      `${field} must be YYYY-MM-DD or YYYY-MM-DDTHH:mm:ssZ`,
     );
   }
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) {
-    throw new HttpError('USAGE', `${field} is not a valid date: ${value}`);
+    throw new HttpError('USAGE', `${field} is not a valid date`);
   }
 }
 

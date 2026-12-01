@@ -56,4 +56,15 @@ describe('task read commands', () => {
     expect(result.code).toBe(1);
     expect(JSON.parse(result.stderr).error.code).toBe('USAGE');
   });
+
+  it('does not echo the rejected date value', async () => {
+    const result = await run(
+      ['task', 'completed', '--start-date', 'token=SECRET', '--json'],
+      transportOf([]),
+    );
+
+    expect(result.code).toBe(1);
+    expect(JSON.parse(result.stderr).error.code).toBe('USAGE');
+    expect(result.stderr).not.toContain('SECRET');
+  });
 });
