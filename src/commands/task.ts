@@ -27,6 +27,7 @@ import {
 import { assertProjectExists, verifyTaskFields } from '../http/verify.js';
 import { HttpError } from '../http/types.js';
 import { executeOrDryRun, failFrom, openApiFor, type CommandDeps } from './support.js';
+import { registerComment } from './comment.js';
 
 function splitCsv(value: string | undefined): string[] | undefined {
   if (value === undefined) {
@@ -113,6 +114,7 @@ export function registerTask(
   deps: CommandDeps = {},
 ): void {
   const task = program.command('task').description('read and write tasks');
+  registerComment(task, ctx, deps);
 
   task
     .command('get')
