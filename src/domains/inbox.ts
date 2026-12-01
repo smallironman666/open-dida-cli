@@ -1,17 +1,13 @@
 import { HttpError } from '../http/types.js';
 import type { RequestSpec } from '../http/types.js';
+import { buildProjectData, type Project } from './project.js';
+
+export { buildProjectData, buildProjectGet } from './project.js';
+export type { Project } from './project.js';
 
 /** The subset of the OpenAPI client the domain layer depends on. */
 export interface ApiClient {
   request<T>(spec: RequestSpec): Promise<T>;
-}
-
-/** A project as returned by `GET /project`, plus the synthetic Inbox entry. */
-export interface Project {
-  id: string;
-  name: string;
-  inbox?: boolean;
-  [key: string]: unknown;
 }
 
 export interface InboxOptions {
@@ -27,16 +23,8 @@ const inboxCache = new WeakMap<ApiClient, string>();
 /** The data read during resolution is reused by `inbox tasks`. */
 const inboxDataCache = new WeakMap<ApiClient, unknown>();
 
-export function buildProjectGet(projectId: string): RequestSpec {
-  return { method: 'GET', path: `/project/${projectId}` };
-}
-
-export function buildProjectData(projectId: string): RequestSpec {
-  return { method: 'GET', path: `/project/${projectId}/data` };
-}
-
 export function buildInboxData(inboxId: string): RequestSpec {
-  return { method: 'GET', path: `/project/${inboxId}/data` };
+  return buildProjectData(inboxId);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

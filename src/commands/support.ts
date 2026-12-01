@@ -1,4 +1,5 @@
 import type { CommandContext } from '../cli/context.js';
+import { CliExit } from '../cli/errors.js';
 import { loadOpenapiToken, loadWebCredentials, type WebCredentials } from '../config/store.js';
 import { OpenApiClient } from '../http/openapi-client.js';
 import { WebClient } from '../http/web-client.js';
@@ -57,6 +58,9 @@ export function webFor(ctx: CommandContext, command: string, deps: CommandDeps):
 
 /** Renders an error through the shared envelope and unwinds the command. */
 export function failFrom(ctx: CommandContext, command: string, error: unknown): never {
+  if (error instanceof CliExit) {
+    throw error;
+  }
   if (error instanceof HttpError) {
     ctx.fail(command, {
       code: error.code,

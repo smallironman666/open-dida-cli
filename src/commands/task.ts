@@ -8,6 +8,7 @@ import {
   buildTaskComplete,
   buildTaskCompleted,
   buildTaskCreate,
+  buildTaskDelete,
   buildTaskFilter,
   buildTaskGet,
   buildTaskMove,
@@ -18,11 +19,13 @@ import {
   pickTaskFields,
   type Task,
   type TaskCreateInput,
+  type TaskDeleteResult,
   type TaskFilter,
   type TaskSearchInput,
   type TaskUpdateInput,
 } from '../domains/task.js';
 import { assertProjectExists, verifyTaskFields } from '../http/verify.js';
+import { HttpError } from '../http/types.js';
 import { executeOrDryRun, failFrom, openApiFor, type CommandDeps } from './support.js';
 
 function splitCsv(value: string | undefined): string[] | undefined {
@@ -346,6 +349,51 @@ export function registerTask(
         if (!result.dryRun) {
           ctx.printOk(command, { completed: true, projectId, taskId });
         }
+      } catch (error) {
+        failFrom(ctx, command, error);
+      }
+    });
+
+  task
+    .command('delete')
+    .description('delete a task; abandon is the recommended way to hide it')
+    .argument('<projectId>')
+    .argument('<taskId>')
+    .action(async (projectId: string, taskId: string) => {
+      const command = 'task delete';
+      try {
+        if (!ctx.yes) {
+          ctx.fail(command, {
+            code: 'CONFIRMATION',
+            message: 'task delete requires --yes',
+            hint: 'prefer `odida task abandon <projectId> <taskId>` to hide a task',
+          });
+        }
+        const client = openApiFor(ctx, command, deps);
+        const result = await executeOrDryRun(
+          ctx,
+          command,
+          client,
+          buildTaskDelete(projectId, taskId),
+        );
+        if (result.dryRun) {
+          return;
+        }
+
+        let removed = true;
+        try {
+          await client.request<Task>(buildTaskGet(projectId, taskId));
+          removed = false;
+        } catch (error) {
+          if (!(error instanceof HttpError) || error.status !== 404) {
+            throw error;
+          }
+        }
+
+        const data: TaskDeleteResult = removed
+          ? { removed: true, note: 'task is no longer readable' }
+          : { removed: false, note: 'server did not actually remove the task; use abandon instead' };
+        ctx.printOk(command, data);
       } catch (error) {
         failFrom(ctx, command, error);
       }

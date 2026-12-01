@@ -223,3 +223,13 @@ export function buildTaskAssign(input: TaskAssignInput): RequestSpec {
 export function buildTaskUnassign(input: TaskUnassignInput): RequestSpec {
   return { method: 'POST', path: '/task/unassign', body: input };
 }
+
+
+export interface TaskDeleteResult {
+  removed: boolean;
+  note: string;
+}
+
+export function buildTaskDelete(projectId: string, taskId: string): RequestSpec {
+  return { method: 'DELETE', path: `/project/${projectId}/task/${taskId}` };
+}
