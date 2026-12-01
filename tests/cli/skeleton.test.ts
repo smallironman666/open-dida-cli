@@ -80,6 +80,17 @@ describe('command mounting convention', () => {
     expect(io.stderr).not.toContain('"ok":false');
   });
 
+  it('rejects an unknown command when subcommands are registered', async () => {
+    const { code, io } = await run(['nope'], [registerPing]);
+    expect(code).toBe(1);
+    expect(io.stdout).toBe('');
+    expect(JSON.parse(io.stderr)).toMatchObject({
+      ok: false,
+      command: 'nope',
+      error: { code: 'USAGE', message: "unknown command 'nope'" },
+    });
+  });
+
   it('runs a command mounted by registerX(program, ctx)', async () => {
     const { code, io } = await run(['ping'], [registerPing]);
     expect(code).toBe(0);
