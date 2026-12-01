@@ -64,6 +64,29 @@ async function readPipedInput(
   }
 }
 
+/**
+ * Runs a credential file operation, reporting a filesystem failure as AUTH so
+ * the error stays inside the JSON envelope. The message names the action and
+ * the system reason only, never the credential value.
+ */
+function persistCredentials(
+  ctx: CommandContext,
+  command: string,
+  action: string,
+  operation: () => void,
+): void {
+  try {
+    operation();
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    ctx.fail(command, {
+      code: 'AUTH',
+      message: `cannot ${action}: ${reason}`,
+      hint: 'check that the open-dida-cli config directory is writable',
+    });
+  }
+}
+
 /** Requires the `--token-stdin` switch; there is no interactive input mode. */
 function requireTokenStdin(
   ctx: CommandContext,
@@ -138,7 +161,9 @@ export function registerAuth(
         });
       }
 
-      saveOpenapiToken(token);
+      persistCredentials(ctx, 'auth token', 'save the OpenAPI token', () =>
+        saveOpenapiToken(token),
+      );
       ctx.printOk('auth token', { openapi: credentialSource('openapi') });
     });
 
@@ -168,7 +193,9 @@ export function registerAuth(
         });
       }
 
-      saveWebCredentials(toWebCredentials(source));
+      persistCredentials(ctx, 'auth web', 'save the web credentials', () =>
+        saveWebCredentials(toWebCredentials(source)),
+      );
       ctx.printOk('auth web', { web: credentialSource('web') });
     });
 
@@ -197,11 +224,11 @@ export function registerAuth(
 
       const cleared: string[] = [];
       if (target !== 'web') {
-        clearOpenapiToken();
+        persistCredentials(ctx, 'auth logout', 'remove the OpenAPI token', clearOpenapiToken);
         cleared.push('openapi');
       }
       if (target !== 'openapi') {
-        clearWebCredentials();
+        persistCredentials(ctx, 'auth logout', 'remove the web credentials', clearWebCredentials);
         cleared.push('web');
       }
 

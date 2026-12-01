@@ -1,5 +1,4 @@
-import { existsSync } from 'node:fs';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -125,14 +124,39 @@ describe('auth token', () => {
   });
 
   it('refuses without --token-stdin and never reads stdin', async () => {
-    const { code, stdout, stderr } = await run(['auth', 'token'], () =>
-      Promise.reject(new Error('stdin must not be read')),
-    );
+    let stdinRead = false;
+    const { code, stdout, stderr } = await run(['auth', 'token'], async () => {
+      stdinRead = true;
+      return 'unexpected-token';
+    });
 
     expect(code).toBe(1);
+    expect(stdinRead).toBe(false);
     expect(stdout).toBe('');
-    expect(errorEnvelope({ code, stdout, stderr })).toMatchObject({ code: 'USAGE' });
+    expect(errorEnvelope({ code, stdout, stderr })).toEqual({
+      code: 'USAGE',
+      message: 'missing required option --token-stdin',
+      hint: expect.any(String),
+    });
     expect(existsSync(openapiFile())).toBe(false);
+  });
+
+  it('reports a filesystem failure as an AUTH envelope', async () => {
+    // A regular file where the config directory should be makes every write fail.
+    writeFileSync(join(home, '.config'), 'not a directory');
+
+    const { code, stdout, stderr } = await run(
+      ['auth', 'token', '--token-stdin'],
+      '  secret-openapi-token\n',
+    );
+
+    expect(code).toBe(2);
+    expect(stdout).toBe('');
+    expect(JSON.parse(stderr)).toMatchObject({
+      ok: false,
+      error: { code: 'AUTH', message: expect.stringContaining('cannot save the OpenAPI token') },
+    });
+    expect(`${stdout}${stderr}`).not.toContain('secret-openapi-token');
   });
 });
 
@@ -165,8 +189,7 @@ describe('auth web', () => {
     expect(stdout).toBe('');
     const error = errorEnvelope({ code, stdout, stderr });
     expect(error.code).toBe('USAGE');
-    expect(error.message).toContain('csrfToken');
-    expect(error.message).toContain('device');
+    expect(error.message).toBe('missing required fields: csrfToken, device');
     expect(existsSync(webFile())).toBe(false);
   });
 
@@ -179,7 +202,7 @@ describe('auth web', () => {
     expect(code).toBe(1);
     const error = errorEnvelope({ code, stdout, stderr });
     expect(error.code).toBe('USAGE');
-    expect(error.message).toContain('t');
+    expect(error.message).toBe('missing required field: t');
     expect(existsSync(webFile())).toBe(false);
   });
 
@@ -194,12 +217,19 @@ describe('auth web', () => {
   });
 
   it('refuses without --token-stdin and never reads stdin', async () => {
-    const { code, stdout, stderr } = await run(['auth', 'web'], () =>
-      Promise.reject(new Error('stdin must not be read')),
-    );
+    let stdinRead = false;
+    const { code, stdout, stderr } = await run(['auth', 'web'], async () => {
+      stdinRead = true;
+      return '{}';
+    });
 
     expect(code).toBe(1);
-    expect(errorEnvelope({ code, stdout, stderr })).toMatchObject({ code: 'USAGE' });
+    expect(stdinRead).toBe(false);
+    expect(errorEnvelope({ code, stdout, stderr })).toEqual({
+      code: 'USAGE',
+      message: 'missing required option --token-stdin',
+      hint: expect.any(String),
+    });
     expect(existsSync(webFile())).toBe(false);
   });
 });
