@@ -1,3 +1,6 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runCli } from '../../src/index';
 import type { CommandRegistrar } from '../../src/cli/context';
@@ -116,5 +119,82 @@ describe('project and inbox commands', () => {
     expect(result.code).toBe(2);
     expect(result.stdout).toBe('');
     expect(JSON.parse(result.stderr).error.code).toBe('AUTH');
+  });
+
+  it('project delete without --yes writes one CONFIRMATION envelope and exits 5', async () => {
+    const result = await run(['project', 'delete', 'p1', '--json'], transportOf([]));
+
+    expect(result.code).toBe(5);
+    expect(result.stdout).toBe('');
+    const envelopes = result.stderr
+      .trim()
+      .split('\n')
+      .filter((line) => line.startsWith('{'));
+    expect(envelopes).toHaveLength(1);
+    expect(JSON.parse(envelopes[0]).error.code).toBe('CONFIRMATION');
+  });
+
+  it('project list without a stored token exits 2 with a single AUTH envelope', async () => {
+    const originalHome = process.env.HOME;
+    const originalToken = process.env.DIDA365_TOKEN;
+    const out: string[] = [];
+    const err: string[] = [];
+    const registrars: CommandRegistrar[] = [
+      (program, ctx) => registerProject(program, ctx, {}),
+    ];
+    try {
+      process.env.HOME = mkdtempSync(join(tmpdir(), 'odida-auth-'));
+      delete process.env.DIDA365_TOKEN;
+      const code = await runCli(['project', 'list', '--json'], {
+        stdout: { write: (chunk: string) => out.push(chunk) },
+        stderr: { write: (chunk: string) => err.push(chunk) },
+        registrars,
+      });
+
+      expect(code).toBe(2);
+      expect(out.join('')).toBe('');
+      const envelopes = err
+        .join('')
+        .trim()
+        .split('\n')
+        .filter((line) => line.startsWith('{'));
+      expect(envelopes).toHaveLength(1);
+      expect(JSON.parse(envelopes[0]).error.code).toBe('AUTH');
+    } finally {
+      if (originalHome === undefined) delete process.env.HOME;
+      else process.env.HOME = originalHome;
+      if (originalToken === undefined) delete process.env.DIDA365_TOKEN;
+      else process.env.DIDA365_TOKEN = originalToken;
+    }
+  });
+
+  it('project in-all --dry-run prints the request without reading the web snapshot', async () => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const specs: unknown[] = [];
+    const registrars: CommandRegistrar[] = [
+      (program, ctx) =>
+        registerProject(program, ctx, {
+          client: new OpenApiClient('token', transportOf([])),
+          web: {
+            request: async (spec) => {
+              specs.push(spec);
+              return { projectProfiles: [] };
+            },
+          },
+        }),
+    ];
+    const code = await runCli(['project', 'in-all', 'p1', '--yes', '--dry-run', '--json'], {
+      stdout: { write: (chunk: string) => out.push(chunk) },
+      stderr: { write: (chunk: string) => err.push(chunk) },
+      registrars,
+    });
+
+    expect(code).toBe(0);
+    expect(specs).toHaveLength(0);
+    const envelope = JSON.parse(out.join(''));
+    expect(envelope.data.request.method).toBe('POST');
+    expect(envelope.data.request.path).toBe('/batch/project');
+    expect(envelope.data.request.body.id).toBe('p1');
   });
 });

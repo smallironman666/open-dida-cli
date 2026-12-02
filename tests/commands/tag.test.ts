@@ -58,4 +58,13 @@ describe('tag commands', () => {
     expect(result.code).toBe(0);
     expect(transport.requests).toHaveLength(1);
   });
+
+  it('requires --yes for merge and makes no request', async () => {
+    const transport = recording();
+    const result = await run(['tag', 'merge', '--from', 'A', '--to', 'B', '--json'], transport);
+
+    expect(result.code).toBe(5);
+    expect(JSON.parse(result.stderr).error.code).toBe('CONFIRMATION');
+    expect(transport.requests).toHaveLength(0);
+  });
 });

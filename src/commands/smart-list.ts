@@ -55,6 +55,13 @@ export function registerSmartList(
           if (name !== 'create' && options.id === undefined) {
             ctx.fail(command, { code: 'USAGE', message: `${name} requires --id` });
           }
+          if (name === 'delete' && !ctx.yes) {
+            ctx.fail(command, {
+              code: 'CONFIRMATION',
+              message: 'smart-list delete requires --yes',
+              hint: 'add --yes after reviewing the smart list',
+            });
+          }
           const web = webFor(ctx, command, deps);
           const result = await executeOrDryRun(
             ctx,

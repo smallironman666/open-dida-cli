@@ -15,6 +15,11 @@ const SENSITIVE_KEYS: ReadonlySet<string> = new Set([
   'csrf',
   't',
   'device',
+  'token',
+  'access_token',
+  'api_key',
+  'apikey',
+  'password',
 ]);
 
 /**

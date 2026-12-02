@@ -25,8 +25,7 @@ import {
   buildProjectUpdate,
 } from '../domains/project.js';
 import { OpenApiClient } from '../http/openapi-client.js';
-import { HttpError } from '../http/types.js';
-import { executeOrDryRun, webFor } from './support.js';
+import { OPENAPI_HINT, executeOrDryRun, failFrom, webFor } from './support.js';
 
 export interface ProjectDeps extends InboxOptions {
   /** Injected OpenAPI client; tests pass a fake so no request reaches the network. */
@@ -35,21 +34,6 @@ export interface ProjectDeps extends InboxOptions {
   token?: string;
   /** Injected web-channel client for `in-all`. */
   web?: ApiClient;
-}
-
-const TOKEN_HINT =
-  'store the OpenAPI token first: odida auth token --token-stdin < token.txt';
-
-function failWith(ctx: CommandContext, command: string, error: unknown): never {
-  if (error instanceof HttpError) {
-    ctx.fail(command, {
-      code: error.code,
-      message: error.message,
-      hint: error.code === 'AUTH' ? TOKEN_HINT : undefined,
-    });
-  }
-  const message = error instanceof Error ? error.message : String(error);
-  ctx.fail(command, { code: 'API', message });
 }
 
 function clientFor(ctx: CommandContext, command: string, deps: ProjectDeps): ApiClient {
@@ -62,7 +46,7 @@ function clientFor(ctx: CommandContext, command: string, deps: ProjectDeps): Api
     ctx.fail(command, {
       code: 'AUTH',
       message: 'no OpenAPI token is stored',
-      hint: TOKEN_HINT,
+      hint: OPENAPI_HINT,
     });
   }
   return new OpenApiClient(token);
@@ -86,7 +70,7 @@ export function registerProject(
         const projects = await listProjectsWithInbox(client, deps);
         ctx.printOk(command, projects, { inboxId });
       } catch (error) {
-        failWith(ctx, command, error);
+        failFrom(ctx, command, error);
       }
     });
 
@@ -100,7 +84,7 @@ export function registerProject(
         const client = clientFor(ctx, command, deps);
         ctx.printOk(command, await client.request(buildProjectGet(projectId)));
       } catch (error) {
-        failWith(ctx, command, error);
+        failFrom(ctx, command, error);
       }
     });
 
@@ -114,7 +98,7 @@ export function registerProject(
         const client = clientFor(ctx, command, deps);
         ctx.printOk(command, await client.request(buildProjectData(projectId)));
       } catch (error) {
-        failWith(ctx, command, error);
+        failFrom(ctx, command, error);
       }
     });
 
@@ -128,7 +112,7 @@ export function registerProject(
         const client = clientFor(ctx, command, deps);
         ctx.printOk(command, await client.request(buildProjectMembers(projectId)));
       } catch (error) {
-        failWith(ctx, command, error);
+        failFrom(ctx, command, error);
       }
     });
 
@@ -160,7 +144,7 @@ export function registerProject(
           ctx.printOk(command, result.data);
         }
       } catch (error) {
-        failWith(ctx, command, error);
+        failFrom(ctx, command, error);
       }
     });
 
@@ -198,7 +182,7 @@ export function registerProject(
           ctx.printOk(command, result.data);
         }
       } catch (error) {
-        failWith(ctx, command, error);
+        failFrom(ctx, command, error);
       }
     });
 
@@ -222,7 +206,7 @@ export function registerProject(
           ctx.printOk(command, { deleted: true, projectId });
         }
       } catch (error) {
-        failWith(ctx, command, error);
+        failFrom(ctx, command, error);
       }
     });
 
@@ -244,6 +228,14 @@ export function registerProject(
         const value = options.value.toLowerCase();
         if (value !== 'true' && value !== 'false') {
           ctx.fail(command, { code: 'USAGE', message: '--value must be true or false' });
+        }
+        if (ctx.dryRun) {
+          ctx.printOk(command, {
+            dryRun: true,
+            request: buildProjectInAll(projectId, value === 'true', { id: projectId }),
+            note: 'the dry-run body carries only the project id; the real request merges the stored project profile',
+          });
+          return;
         }
         const web = deps.web ?? webFor(ctx, command, { web: deps.web });
         const snapshot = await web.request<{ projectProfiles?: Array<Record<string, unknown>> }>({
@@ -267,7 +259,7 @@ export function registerProject(
           ctx.printOk(command, { updated: true, projectId, inAll: value === 'true' });
         }
       } catch (error) {
-        failWith(ctx, command, error);
+        failFrom(ctx, command, error);
       }
     });
 
@@ -281,7 +273,7 @@ export function registerProject(
         const client = clientFor(ctx, command, deps);
         ctx.printOk(command, await client.request(buildProjectGroupList()));
       } catch (error) {
-        failWith(ctx, command, error);
+        failFrom(ctx, command, error);
       }
     });
 
@@ -303,7 +295,7 @@ export function registerProject(
           ctx.printOk(command, result.data);
         }
       } catch (error) {
-        failWith(ctx, command, error);
+        failFrom(ctx, command, error);
       }
     });
 
@@ -326,7 +318,7 @@ export function registerProject(
           ctx.printOk(command, result.data);
         }
       } catch (error) {
-        failWith(ctx, command, error);
+        failFrom(ctx, command, error);
       }
     });
 
@@ -351,7 +343,7 @@ export function registerProject(
           ctx.printOk(command, { deleted: true, groupId });
         }
       } catch (error) {
-        failWith(ctx, command, error);
+        failFrom(ctx, command, error);
       }
     });
 
@@ -366,7 +358,7 @@ export function registerProject(
         const client = clientFor(ctx, command, deps);
         ctx.printOk(command, await client.request(buildColumnList(projectId)));
       } catch (error) {
-        failWith(ctx, command, error);
+        failFrom(ctx, command, error);
       }
     });
 
@@ -389,7 +381,7 @@ export function registerProject(
           ctx.printOk(command, result.data);
         }
       } catch (error) {
-        failWith(ctx, command, error);
+        failFrom(ctx, command, error);
       }
     });
 
@@ -413,7 +405,7 @@ export function registerProject(
           ctx.printOk(command, result.data);
         }
       } catch (error) {
-        failWith(ctx, command, error);
+        failFrom(ctx, command, error);
       }
     });
 
@@ -429,7 +421,7 @@ export function registerProject(
         const inboxId = await resolveInboxId(client, deps);
         ctx.printOk(command, await readInboxData(client, deps), { inboxId });
       } catch (error) {
-        failWith(ctx, command, error);
+        failFrom(ctx, command, error);
       }
     });
 }

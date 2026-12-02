@@ -3,15 +3,28 @@ import type { Command } from 'commander';
 import type { CommandContext } from '../cli/context.js';
 import { runBatch } from '../domains/batch.js';
 import { buildTaskCreate, type Task, type TaskCreateInput } from '../domains/task.js';
+import { HttpError } from '../http/types.js';
 import { assertProjectExists } from '../http/verify.js';
 import { failFrom, openApiFor, type CommandDeps } from './support.js';
 
 const BATCH_LIMIT = 50;
 
 function readItems(path: string): TaskCreateInput[] {
-  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  let raw: string;
+  try {
+    raw = readFileSync(path, 'utf8');
+  } catch {
+    throw new HttpError('USAGE', `batch file could not be read: ${path}`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    // The parser message quotes the file's first characters; keep it out of stderr.
+    throw new HttpError('USAGE', `batch file is not valid JSON: ${path}`);
+  }
   if (!Array.isArray(parsed)) {
-    throw new Error('batch file must contain a JSON array');
+    throw new HttpError('USAGE', `batch file must contain a JSON array: ${path}`);
   }
   return parsed as TaskCreateInput[];
 }

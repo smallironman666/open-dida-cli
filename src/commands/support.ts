@@ -18,7 +18,7 @@ export interface CommandDeps {
   inboxId?: string;
 }
 
-const OPENAPI_HINT = 'store the OpenAPI token first: odida auth token --token-stdin < token.txt';
+export const OPENAPI_HINT = 'store the OpenAPI token first: odida auth token --token-stdin < token.txt';
 const WEB_HINT =
   'store the web session first: odida auth web --token-stdin < web.json';
 

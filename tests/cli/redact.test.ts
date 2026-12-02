@@ -36,6 +36,26 @@ describe('redact', () => {
     );
   });
 
+  it('redacts credential values under plain token, password and api key names', () => {
+    const result = redact({
+      token: 'a',
+      access_token: 'b',
+      password: 'c',
+      api_key: 'd',
+      apikey: 'e',
+      title: 'keep',
+    });
+
+    expect(result).toEqual({
+      token: REDACTED,
+      access_token: REDACTED,
+      password: REDACTED,
+      api_key: REDACTED,
+      apikey: REDACTED,
+      title: 'keep',
+    });
+  });
+
   it('matches whole key names, so ordinary keys containing t survive', () => {
     const input = {
       title: 'buy milk',

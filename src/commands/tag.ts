@@ -164,6 +164,14 @@ export function registerTag(
     .action(async (options: { from: string; to: string }) => {
       const command = 'tag merge';
       try {
+        if (!ctx.yes) {
+          ctx.fail(command, {
+            code: 'CONFIRMATION',
+            message:
+              'missing --yes: merging removes the source tag from every task that carries it',
+            hint: 'add --yes after reviewing the merge',
+          });
+        }
         const client = webFor(ctx, command, deps);
         const result = await executeOrDryRun(
           ctx,
