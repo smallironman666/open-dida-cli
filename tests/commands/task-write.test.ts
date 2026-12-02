@@ -192,4 +192,50 @@ describe('task write commands', () => {
     expect(result.code).toBe(3);
     expect(result.stderr).toContain('status');
   });
+
+  it('task create stores an all-day date as 16:00 UTC the previous day', async () => {
+    const { transport } = recording([]);
+    const result = await run(
+      [
+        'task',
+        'create',
+        '--title',
+        'A',
+        '--project',
+        'p1',
+        '--all-day',
+        '--due-date',
+        '2026-01-31',
+        '--dry-run',
+        '--json',
+      ],
+      transport,
+    );
+
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout).data.request.body.dueDate).toBe('2026-01-30T16:00:00+0000');
+  });
+
+  it('task create leaves an explicit all-day timestamp untouched', async () => {
+    const { transport } = recording([]);
+    const result = await run(
+      [
+        'task',
+        'create',
+        '--title',
+        'A',
+        '--project',
+        'p1',
+        '--all-day',
+        '--due-date',
+        '2026-01-31T09:00:00Z',
+        '--dry-run',
+        '--json',
+      ],
+      transport,
+    );
+
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout).data.request.body.dueDate).toBe('2026-01-31T09:00:00Z');
+  });
 });

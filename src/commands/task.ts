@@ -71,6 +71,27 @@ function parseItems(value: string | undefined): unknown[] | undefined {
   return trimmed.split(',').map((title) => title.trim()).filter((title) => title.length > 0).map((title) => ({ title }));
 }
 
+
+/**
+ * An all-day date is stored as the Beijing midnight that starts it, which is
+ * 16:00 UTC on the previous calendar day. Only a bare `YYYY-MM-DD` is
+ * converted; an explicit timestamp is sent as given.
+ */
+function toAllDayUtc(value: string | null | undefined): string | null | undefined {
+  if (typeof value !== 'string') {
+    return value;
+  }
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (match === null) {
+    return value;
+  }
+  const utc = new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), -8, 0, 0),
+  );
+  const pad = (part: number): string => String(part).padStart(2, '0');
+  return `${utc.getUTCFullYear()}-${pad(utc.getUTCMonth() + 1)}-${pad(utc.getUTCDate())}T${pad(utc.getUTCHours())}:${pad(utc.getUTCMinutes())}:${pad(utc.getUTCSeconds())}+0000`;
+}
+
 function optionalNumber(value: string | undefined): number | undefined {
   return value === undefined ? undefined : Number(value);
 }
@@ -81,13 +102,16 @@ function taskWriteFields(options: Record<string, unknown>): Partial<TaskCreateIn
   columnId?: string;
   columnName?: string;
 } {
+  const allDay = options.allDay as boolean | undefined;
+  const startDate = parseDateOption(options.startDate as string | undefined, '--start-date');
+  const dueDate = parseDateOption(options.dueDate as string | undefined, '--due-date');
   return {
     parentId: options.parentId as string | undefined,
     content: options.content as string | undefined,
     desc: options.desc as string | undefined,
-    isAllDay: options.allDay as boolean | undefined,
-    startDate: parseDateOption(options.startDate as string | undefined, '--start-date'),
-    dueDate: parseDateOption(options.dueDate as string | undefined, '--due-date'),
+    isAllDay: allDay,
+    startDate: allDay === true ? toAllDayUtc(startDate) : startDate,
+    dueDate: allDay === true ? toAllDayUtc(dueDate) : dueDate,
     timeZone: options.timeZone as string | undefined,
     reminders: splitCsv(options.reminders as string | undefined),
     repeatFlag: options.repeat as string | undefined,
