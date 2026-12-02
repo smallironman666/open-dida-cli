@@ -1,6 +1,7 @@
 import type { Command } from 'commander';
 import type { CommandContext } from '../cli/context.js';
 import { buildSmartListSync, buildSmartListWrite, type SmartListOperation } from '../domains/smart-list.js';
+import { HttpError } from '../http/types.js';
 import { executeOrDryRun, failFrom, webFor, type CommandDeps } from './support.js';
 
 interface SmartListSnapshot {
@@ -70,6 +71,16 @@ export function registerSmartList(
             buildSmartListWrite(operation(options, deleted)),
           );
           if (!result.dryRun) {
+            if (name === 'delete' && options.id !== undefined) {
+              const snapshot = await web.request<SmartListSnapshot>(buildSmartListSync());
+              const filters = snapshot.filters ?? [];
+              if (filters.some((item) => String(item.id) === options.id)) {
+                throw new HttpError(
+                  'API',
+                  `smart-list ${options.id} is still readable after the delete`,
+                );
+              }
+            }
             ctx.printOk(command, { changed: true, operation: name });
           }
         } catch (error) {

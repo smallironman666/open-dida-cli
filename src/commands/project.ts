@@ -1,6 +1,7 @@
 import type { Command } from 'commander';
 import type { CommandContext } from '../cli/context.js';
 import { loadOpenapiToken } from '../config/store.js';
+import { HttpError } from '../http/types.js';
 import {
   buildProjectData,
   buildProjectGet,
@@ -23,6 +24,7 @@ import {
   buildProjectInAll,
   buildProjectMembers,
   buildProjectUpdate,
+  type Project,
 } from '../domains/project.js';
 import { OpenApiClient } from '../http/openapi-client.js';
 import { OPENAPI_HINT, executeOrDryRun, failFrom, webFor } from './support.js';
@@ -141,6 +143,14 @@ export function registerProject(
           }),
         );
         if (!result.dryRun) {
+          const created = result.data as Project;
+          const stored = await client.request<Project>(buildProjectGet(created.id));
+          if (stored.name !== options.name) {
+            throw new HttpError(
+              'API',
+              `project ${created.id} reads back with name ${JSON.stringify(stored.name)} instead of ${JSON.stringify(options.name)}`,
+            );
+          }
           ctx.printOk(command, result.data);
         }
       } catch (error) {
@@ -179,6 +189,14 @@ export function registerProject(
           }),
         );
         if (!result.dryRun) {
+          const stored = await client.request<Project>(buildProjectGet(projectId));
+          const expectedName = options.name as string | undefined;
+          if (expectedName !== undefined && stored.name !== expectedName) {
+            throw new HttpError(
+              'API',
+              `project ${projectId} reads back with name ${JSON.stringify(stored.name)} instead of ${JSON.stringify(expectedName)}`,
+            );
+          }
           ctx.printOk(command, result.data);
         }
       } catch (error) {

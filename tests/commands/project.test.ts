@@ -197,4 +197,26 @@ describe('project and inbox commands', () => {
     expect(envelope.data.request.path).toBe('/batch/project');
     expect(envelope.data.request.body.id).toBe('p1');
   });
+
+  it('project create reports an API error when the read-back name differs', async () => {
+    const transport = transportOf([
+      { status: 200, data: { id: 'p9', name: 'Wanted' } },
+      { status: 200, data: { id: 'p9', name: 'Other' } },
+    ]);
+    const result = await run(['project', 'create', '--name', 'Wanted', '--json'], transport);
+
+    expect(result.code).toBe(3);
+    expect(JSON.parse(result.stderr).error.code).toBe('API');
+    expect(result.stderr).toContain('name');
+  });
+
+  it('project create succeeds when the read-back name matches', async () => {
+    const transport = transportOf([
+      { status: 200, data: { id: 'p9', name: 'Wanted' } },
+      { status: 200, data: { id: 'p9', name: 'Wanted' } },
+    ]);
+    const result = await run(['project', 'create', '--name', 'Wanted', '--json'], transport);
+
+    expect(result.code).toBe(0);
+  });
 });
