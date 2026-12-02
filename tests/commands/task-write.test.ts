@@ -141,4 +141,55 @@ describe('task write commands', () => {
     expect(JSON.parse(result.stdout).data.request.body.taskIds).toHaveLength(50);
     expect(result.stderr).toContain('50');
   });
+
+  it('task create reports an API error when the read-back tags differ', async () => {
+    const { transport } = recording([
+      { status: 200, data: { userId: 'u1' } },
+      { status: 200, data: [{ id: 'p1' }] },
+      { status: 200, data: { id: 't1', projectId: 'p1', tags: ['other'] } },
+      { status: 200, data: { id: 't1', projectId: 'p1', tags: ['other'] } },
+    ]);
+    const result = await run(
+      ['task', 'create', '--title', 'A', '--project', 'p1', '--tags', 'work', '--json'],
+      transport,
+    );
+
+    expect(result.code).toBe(3);
+    expect(JSON.parse(result.stderr).error.code).toBe('API');
+    expect(result.stderr).toContain('tags');
+  });
+
+  it('task complete rejects the response when the read-back status is unchanged', async () => {
+    const { transport } = recording([
+      { status: 200, data: {} },
+      { status: 200, data: { id: 't1', projectId: 'p1', status: 0 } },
+    ]);
+    const result = await run(['task', 'complete', 'p1', 't1', '--json'], transport);
+
+    expect(result.code).toBe(3);
+    expect(JSON.parse(result.stderr).error.code).toBe('API');
+    expect(result.stderr).toContain('status');
+  });
+
+  it('task complete succeeds when the read-back status is 2', async () => {
+    const { transport } = recording([
+      { status: 200, data: {} },
+      { status: 200, data: { id: 't1', projectId: 'p1', status: 2 } },
+    ]);
+    const result = await run(['task', 'complete', 'p1', 't1', '--json'], transport);
+
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout).data.completed).toBe(true);
+  });
+
+  it('task abandon rejects the response when the read-back status is not -1', async () => {
+    const { transport } = recording([
+      { status: 200, data: {} },
+      { status: 200, data: { id: 't1', projectId: 'p1', status: 0 } },
+    ]);
+    const result = await run(['task', 'abandon', 'p1', 't1', '--json'], transport);
+
+    expect(result.code).toBe(3);
+    expect(result.stderr).toContain('status');
+  });
 });

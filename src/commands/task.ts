@@ -283,6 +283,8 @@ export function registerTask(
         }
         await verifyTaskFields(client, input.projectId, result.data.id, {
           projectId: input.projectId,
+          parentId: input.parentId,
+          tags: input.tags,
         });
         ctx.printOk(command, result.data);
       } catch (error) {
@@ -334,6 +336,12 @@ export function registerTask(
         const input: TaskUpdateInput = { ...merged, id: taskId, projectId };
         const result = await executeOrDryRun<Task>(ctx, command, client, buildTaskUpdate(input));
         if (!result.dryRun) {
+          await verifyTaskFields(client, projectId, taskId, {
+            title: input.title,
+            content: input.content,
+            dueDate: input.dueDate ?? undefined,
+            priority: input.priority,
+          });
           ctx.printOk(command, result.data);
         }
       } catch (error) {
@@ -357,6 +365,7 @@ export function registerTask(
           buildTaskComplete(projectId, taskId),
         );
         if (!result.dryRun) {
+          await verifyTaskFields(client, projectId, taskId, { status: 2 });
           ctx.printOk(command, { completed: true, projectId, taskId });
         }
       } catch (error) {
@@ -464,6 +473,7 @@ export function registerTask(
           buildTaskAbandon(taskId, projectId),
         );
         if (!result.dryRun) {
+          await verifyTaskFields(client, projectId, taskId, { status: -1 });
           ctx.printOk(command, { abandoned: true, projectId, taskId });
         }
       } catch (error) {
@@ -499,6 +509,11 @@ export function registerTask(
         }));
         const result = await executeOrDryRun(ctx, command, client, buildTaskMove(moves));
         if (!result.dryRun) {
+          for (const move of moves) {
+            await verifyTaskFields(client, move.toProjectId, move.taskId, {
+              projectId: move.toProjectId,
+            });
+          }
           ctx.printOk(command, result.data);
         }
       } catch (error) {
