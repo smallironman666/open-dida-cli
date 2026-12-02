@@ -7,6 +7,7 @@ import {
   buildCommentUpdate,
   type Comment,
 } from '../domains/comment.js';
+import { HttpError } from '../http/types.js';
 import { executeOrDryRun, failFrom, openApiFor, webFor, type CommandDeps } from './support.js';
 
 export function registerComment(
@@ -48,6 +49,11 @@ export function registerComment(
           buildCommentAdd(projectId, taskId, options.content),
         );
         if (!result.dryRun) {
+          const created = result.data as Comment;
+          const comments = await client.request<Comment[]>(buildCommentList(projectId, taskId));
+          if (!comments.some((item) => item.id === created.id)) {
+            throw new HttpError('API', `comment ${created.id} is not readable after the add`);
+          }
           ctx.printOk(command, result.data);
         }
       } catch (error) {
@@ -79,6 +85,10 @@ export function registerComment(
           buildCommentDelete(projectId, taskId, commentId),
         );
         if (!result.dryRun) {
+          const comments = await client.request<Comment[]>(buildCommentList(projectId, taskId));
+          if (comments.some((item) => item.id === commentId)) {
+            throw new HttpError('API', `comment ${commentId} is still readable after the delete`);
+          }
           ctx.printOk(command, { deleted: true, commentId });
         }
       } catch (error) {
