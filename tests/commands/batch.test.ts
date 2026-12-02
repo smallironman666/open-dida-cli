@@ -40,4 +40,19 @@ describe('batch commands', () => {
     expect(result.code).toBe(1);
     expect(JSON.parse(result.stderr).error.code).toBe('USAGE');
   });
+
+  it('rejects more items than the limit even in dry-run', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'odida-batch-')), 'many.json');
+    const items = Array.from({ length: 51 }, (_, index) => ({
+      title: `t${index}`,
+      projectId: 'p1',
+    }));
+    writeFileSync(file, JSON.stringify(items), 'utf8');
+
+    const result = await run(['batch', 'create', '--file', file, '--dry-run', '--json']);
+
+    expect(result.code).toBe(1);
+    expect(JSON.parse(result.stderr).error.code).toBe('USAGE');
+    expect(JSON.parse(result.stderr).error.message).toContain('exceeds the limit');
+  });
 });

@@ -45,6 +45,12 @@ export function registerBatch(
       const command = 'batch create';
       try {
         const items = readItems(options.file);
+        if (items.length > BATCH_LIMIT) {
+          throw new HttpError(
+            'USAGE',
+            `batch size ${items.length} exceeds the limit of ${BATCH_LIMIT}`,
+          );
+        }
         if (ctx.dryRun) {
           ctx.printOk(
             command,
