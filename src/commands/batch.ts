@@ -51,6 +51,13 @@ export function registerBatch(
             `batch size ${items.length} exceeds the limit of ${BATCH_LIMIT}`,
           );
         }
+        if (!ctx.yes) {
+          ctx.fail(command, {
+            code: 'CONFIRMATION',
+            message: 'batch create requires --yes',
+            hint: 'add --yes after reviewing the file and the limit',
+          });
+        }
         if (ctx.dryRun) {
           ctx.printOk(
             command,

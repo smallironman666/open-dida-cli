@@ -164,11 +164,13 @@ Habit stamps are `YYYYMMDD`. Focus ranges must not exceed 30 days.
 stops at 50 items, and never aborts the run because one item failed:
 
 ```bash
-odida batch create --file tasks.json --dry-run
-odida batch create --file tasks.json --concurrency 1 --json
+odida batch create --file tasks.json --yes --dry-run
+odida batch create --file tasks.json --yes --concurrency 1 --json
 ```
 
 Each result carries its input `index` and `ok`; failures include `error`.
+`batch create` requires `--yes`, keeps at most 50 items, and runs them one at a
+time by default.
 
 ## Error handling
 

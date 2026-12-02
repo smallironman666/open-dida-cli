@@ -63,7 +63,7 @@ odida batch       create
 
 Run `odida <command> --help` for the exact options. Every call writes one
 stable JSON envelope; `--json` is accepted for explicitness. Writes accept
-`--dry-run`; destructive commands require `--yes`. `--debug` writes one
+`--dry-run`; destructive and batch commands require `--yes`. `--debug` writes one
 redacted request line per call to stderr.
 
 ## Inbox and project validation

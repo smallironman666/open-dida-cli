@@ -55,4 +55,24 @@ describe('batch commands', () => {
     expect(JSON.parse(result.stderr).error.code).toBe('USAGE');
     expect(JSON.parse(result.stderr).error.message).toContain('exceeds the limit');
   });
+
+  it('requires --yes before the dry-run branch and makes no request', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'odida-batch-')), 'ok.json');
+    writeFileSync(file, JSON.stringify([{ title: 't', projectId: 'p1' }]), 'utf8');
+
+    const result = await run(['batch', 'create', '--file', file, '--dry-run', '--json']);
+
+    expect(result.code).toBe(5);
+    expect(JSON.parse(result.stderr).error.code).toBe('CONFIRMATION');
+  });
+
+  it('accepts --yes and then prints the dry-run requests', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'odida-batch-')), 'ok.json');
+    writeFileSync(file, JSON.stringify([{ title: 't', projectId: 'p1' }]), 'utf8');
+
+    const result = await run(['batch', 'create', '--file', file, '--yes', '--dry-run', '--json']);
+
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout).data.requests).toHaveLength(1);
+  });
 });
