@@ -5,12 +5,22 @@ import { describe, expect, it } from 'vitest';
 import { runCli } from '../../src/index';
 import type { CommandRegistrar } from '../../src/cli/context';
 import { registerBatch } from '../../src/commands/batch';
+import { OpenApiClient } from '../../src/http/openapi-client';
+import type { Transport } from '../../src/http/types';
 
-function run(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
+function run(
+  args: string[],
+  transport?: Transport,
+): Promise<{ code: number; stdout: string; stderr: string }> {
   const out: string[] = [];
   const err: string[] = [];
   const registrars: CommandRegistrar[] = [
-    (program, ctx) => registerBatch(program, ctx, {}),
+    (program, ctx) =>
+      registerBatch(
+        program,
+        ctx,
+        transport === undefined ? {} : { openapi: new OpenApiClient('token', transport) },
+      ),
   ];
   return runCli(args, {
     stdout: { write: (chunk: string) => out.push(chunk) },
@@ -74,5 +84,29 @@ describe('batch commands', () => {
 
     expect(result.code).toBe(0);
     expect(JSON.parse(result.stdout).data.requests).toHaveLength(1);
+  });
+
+  it('batch create reads every task back and reports a title mismatch', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'odida-batch-')), 'one.json');
+    writeFileSync(file, JSON.stringify([{ title: 'wanted', projectId: 'p1' }]), 'utf8');
+    const responses = [
+      { status: 200, data: { userId: 'u1' } },
+      { status: 200, data: [{ id: 'p1' }] },
+      { status: 200, data: { id: 't1', projectId: 'p1', title: 'wanted' } },
+      { status: 200, data: { id: 't1', projectId: 'p1', title: 'other' } },
+    ];
+    let index = 0;
+    const transport: Transport = {
+      send: async () => responses[index++] ?? { status: 404, data: null },
+    };
+
+    const result = await run(['batch', 'create', '--file', file, '--yes', '--json'], transport);
+
+    expect(result.code).toBe(0);
+    const envelope = JSON.parse(result.stdout);
+    expect(envelope.meta.failed).toBe(1);
+    expect(envelope.data[0].ok).toBe(false);
+    expect(envelope.data[0].error).toContain('title');
+    expect(index).toBe(4);
   });
 });

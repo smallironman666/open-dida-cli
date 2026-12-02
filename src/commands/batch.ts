@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Command } from 'commander';
 import type { CommandContext } from '../cli/context.js';
 import { runBatch } from '../domains/batch.js';
-import { buildTaskCreate, type Task, type TaskCreateInput } from '../domains/task.js';
+import { buildTaskCreate, buildTaskGet, type Task, type TaskCreateInput } from '../domains/task.js';
 import { HttpError } from '../http/types.js';
 import { assertProjectExists } from '../http/verify.js';
 import { failFrom, openApiFor, type CommandDeps } from './support.js';
@@ -74,12 +74,18 @@ export function registerBatch(
           items,
           async (item) => {
             const created = await client.request<Task>(buildTaskCreate(item));
-            if (created.projectId !== item.projectId) {
+            const stored = await client.request<Task>(buildTaskGet(item.projectId, created.id));
+            if (stored.projectId !== item.projectId) {
               throw new Error(
-                `task ${created.id} landed in ${created.projectId} instead of ${item.projectId}`,
+                `task ${created.id} landed in ${stored.projectId} instead of ${item.projectId}`,
               );
             }
-            return created;
+            if (item.title !== undefined && stored.title !== item.title) {
+              throw new Error(
+                `task ${created.id} reads back with title ${JSON.stringify(stored.title)} instead of ${JSON.stringify(item.title)}`,
+              );
+            }
+            return stored;
           },
           {
             limit: BATCH_LIMIT,
