@@ -34,7 +34,10 @@ export async function runBatch<T, R>(
     throw new HttpError('USAGE', `batch size ${items.length} exceeds the limit of ${limit}`);
   }
 
-  const concurrency = Math.max(1, options.concurrency ?? 1);
+  const concurrency = options.concurrency ?? 1;
+  if (!Number.isInteger(concurrency) || concurrency < 1) {
+    throw new HttpError('USAGE', 'concurrency must be a positive integer');
+  }
   const intervalMs = options.intervalMs ?? 300;
   const results: Array<BatchResult<R>> = new Array(items.length);
 

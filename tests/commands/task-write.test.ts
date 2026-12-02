@@ -101,4 +101,17 @@ describe('task write commands', () => {
     expect(result.code).toBe(3);
     expect(JSON.parse(result.stderr).error.code).toBe('API');
   });
+
+  it('reports malformed --items as USAGE without echoing the value', async () => {
+    const { transport, requests } = recording([]);
+    const result = await run(
+      ['task', 'create', '--title', 'A', '--project', 'p1', '--items', '[bad', '--dry-run', '--json'],
+      transport,
+    );
+
+    expect(result.code).toBe(1);
+    expect(JSON.parse(result.stderr).error.code).toBe('USAGE');
+    expect(result.stderr).not.toContain('[bad');
+    expect(requests).toHaveLength(0);
+  });
 });

@@ -58,7 +58,12 @@ function parseItems(value: string | undefined): unknown[] | undefined {
   }
   const trimmed = value.trim();
   if (trimmed.startsWith('[')) {
-    return JSON.parse(trimmed) as unknown[];
+    try {
+      return JSON.parse(trimmed) as unknown[];
+    } catch {
+      // The parser message quotes the raw value; keep it out of stderr.
+      throw new HttpError('USAGE', '--items must be a JSON array or a comma-separated list');
+    }
   }
   return trimmed.split(',').map((title) => title.trim()).filter((title) => title.length > 0).map((title) => ({ title }));
 }

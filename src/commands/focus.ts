@@ -1,5 +1,6 @@
 import type { Command } from 'commander';
 import type { CommandContext } from '../cli/context.js';
+import { HttpError } from '../http/types.js';
 import {
   buildFocusCreate,
   buildFocusDelete,
@@ -11,6 +12,19 @@ import {
 } from '../domains/focus.js';
 import { executeOrDryRun, failFrom, openApiFor, type CommandDeps } from './support.js';
 
+
+function parseTasks(value: string | undefined): unknown[] | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  try {
+    return JSON.parse(value) as unknown[];
+  } catch {
+    // The parser message quotes the raw value; keep it out of stderr.
+    throw new HttpError('USAGE', '--tasks must be a JSON array');
+  }
+}
+
 function num(value: string | undefined): number | undefined {
   return value === undefined ? undefined : Number(value);
 }
@@ -19,7 +33,7 @@ function focusFields(options: Record<string, string | undefined>): Omit<FocusWri
   return {
     taskId: options.taskId,
     note: options.note,
-    tasks: options.tasks === undefined ? undefined : (JSON.parse(options.tasks) as unknown[]),
+    tasks: parseTasks(options.tasks),
     status: num(options.status),
     startTime: options.startTime,
     endTime: options.endTime,

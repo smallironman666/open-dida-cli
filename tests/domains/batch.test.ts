@@ -41,4 +41,13 @@ describe('runBatch', () => {
     );
     expect(events).toEqual(['start-1', 'end-1', 'start-2', 'end-2']);
   });
+
+  it('rejects a non-integer concurrency instead of returning empty slots', async () => {
+    await expect(
+      runBatch([1, 2], async (item) => item, { concurrency: Number('abc') }),
+    ).rejects.toThrow(/concurrency/);
+    await expect(
+      runBatch([1, 2], async (item) => item, { concurrency: 0 }),
+    ).rejects.toThrow(/concurrency/);
+  });
 });
