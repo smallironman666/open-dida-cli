@@ -200,6 +200,18 @@ export function buildTaskComplete(projectId: string, taskId: string): RequestSpe
   return { method: 'POST', path: `/project/${projectId}/task/${taskId}/complete` };
 }
 
+/**
+ * Completes up to 50 tasks in one official call. The official CLI uses the same
+ * endpoint with `{ projectId, taskIds }`; an omitted project means the Inbox.
+ */
+export function buildTaskCompleteBatch(taskIds: string[], projectId?: string): RequestSpec {
+  return {
+    method: 'POST',
+    path: '/task/completeTasks',
+    body: compact({ projectId, taskIds }),
+  };
+}
+
 export function buildTaskAbandon(taskId: string, projectId?: string): RequestSpec {
   return {
     method: 'POST',

@@ -3,6 +3,7 @@ import {
   buildTaskAbandon,
   buildTaskAssign,
   buildTaskComplete,
+  buildTaskCompleteBatch,
   buildTaskCreate,
   buildTaskMove,
   buildTaskUnassign,
@@ -82,5 +83,18 @@ describe('write guards', () => {
     await expect(
       verifyTaskFields(client, 'p1', 't1', { projectId: 'p1' }),
     ).rejects.toMatchObject({ code: 'API' });
+  });
+
+  it('buildTaskCompleteBatch posts the project and ids to the official batch endpoint', () => {
+    expect(buildTaskCompleteBatch(['a', 'b'], 'p1')).toEqual({
+      method: 'POST',
+      path: '/task/completeTasks',
+      body: { projectId: 'p1', taskIds: ['a', 'b'] },
+    });
+    expect(buildTaskCompleteBatch(['a'])).toEqual({
+      method: 'POST',
+      path: '/task/completeTasks',
+      body: { taskIds: ['a'] },
+    });
   });
 });

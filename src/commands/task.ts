@@ -6,6 +6,7 @@ import {
   buildTaskAbandon,
   buildTaskAssign,
   buildTaskComplete,
+  buildTaskCompleteBatch,
   buildTaskCompleted,
   buildTaskCreate,
   buildTaskDelete,
@@ -36,6 +37,8 @@ function splitCsv(value: string | undefined): string[] | undefined {
   const parts = value.split(',').map((part) => part.trim()).filter((part) => part.length > 0);
   return parts.length > 0 ? parts : undefined;
 }
+
+const COMPLETE_BATCH_LIMIT = 50;
 
 function splitNumbers(value: string | undefined): number[] | undefined {
   return splitCsv(value)?.map((part) => Number(part));
@@ -355,6 +358,45 @@ export function registerTask(
         );
         if (!result.dryRun) {
           ctx.printOk(command, { completed: true, projectId, taskId });
+        }
+      } catch (error) {
+        failFrom(ctx, command, error);
+      }
+    });
+
+  task
+    .command('complete-batch')
+    .description('complete up to 50 tasks in one official request')
+    .option('--project <projectId>', 'project id; omitted means the Inbox')
+    .requiredOption('--tasks <ids>', 'task ids, comma separated')
+    .action(async (options: { project?: string; tasks: string }) => {
+      const command = 'task complete-batch';
+      try {
+        const ids = options.tasks
+          .split(',')
+          .map((item) => item.trim())
+          .filter((item) => item.length > 0);
+        if (ids.length === 0) {
+          ctx.fail(command, {
+            code: 'USAGE',
+            message: '--tasks must contain at least one task id',
+          });
+        }
+        const kept = ids.slice(0, COMPLETE_BATCH_LIMIT);
+        if (ids.length > COMPLETE_BATCH_LIMIT) {
+          ctx.stderr.write(
+            `warning: only the first ${COMPLETE_BATCH_LIMIT} task ids are completed\n`,
+          );
+        }
+        const client = openApiFor(ctx, command, deps);
+        const result = await executeOrDryRun(
+          ctx,
+          command,
+          client,
+          buildTaskCompleteBatch(kept, options.project),
+        );
+        if (!result.dryRun) {
+          ctx.printOk(command, result.data);
         }
       } catch (error) {
         failFrom(ctx, command, error);

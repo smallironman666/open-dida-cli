@@ -114,4 +114,31 @@ describe('task write commands', () => {
     expect(result.stderr).not.toContain('[bad');
     expect(requests).toHaveLength(0);
   });
+
+  it('task complete-batch --dry-run prints the official batch request', async () => {
+    const { transport, requests } = recording([]);
+    const result = await run(
+      ['task', 'complete-batch', '--project', 'p1', '--tasks', 'a,b', '--dry-run', '--json'],
+      transport,
+    );
+
+    expect(result.code).toBe(0);
+    const request = JSON.parse(result.stdout).data.request;
+    expect(request.path).toBe('/task/completeTasks');
+    expect(request.body).toEqual({ projectId: 'p1', taskIds: ['a', 'b'] });
+    expect(requests).toHaveLength(0);
+  });
+
+  it('task complete-batch truncates beyond 50 ids and warns on stderr', async () => {
+    const ids = Array.from({ length: 52 }, (_, index) => `t${index}`).join(',');
+    const { transport } = recording([]);
+    const result = await run(
+      ['task', 'complete-batch', '--project', 'p1', '--tasks', ids, '--dry-run', '--json'],
+      transport,
+    );
+
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout).data.request.body.taskIds).toHaveLength(50);
+    expect(result.stderr).toContain('50');
+  });
 });

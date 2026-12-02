@@ -45,7 +45,7 @@ odida project     list | get | data | members | create | update | delete | in-al
                   group list|create|update|delete
                   column list|create|update
 odida task        get | list | search | filter | completed | create | update |
-                  complete | abandon | delete | move | assign | unassign
+                  complete | complete-batch | abandon | delete | move | assign | unassign
                   comment list|add|delete|update
 odida tag         list | create | update | rename | delete | merge
 odida trash       list

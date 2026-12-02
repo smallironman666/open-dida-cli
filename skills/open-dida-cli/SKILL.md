@@ -76,6 +76,7 @@ and do not echo the rejected value.
 odida task create --title "Pay invoice" --project <projectId> --due-date 2026-01-31 --dry-run
 odida task update <taskId> --project <projectId> --title "New title"
 odida task complete <projectId> <taskId>
+odida task complete-batch --project <projectId> --tasks <id1>,<id2>
 odida task abandon <projectId> <taskId>
 odida task move --from <projectId> --to <anotherProjectId> --task <taskId>
 ```
