@@ -66,6 +66,11 @@ stable JSON envelope; `--json` is accepted for explicitness. Writes accept
 `--dry-run`; destructive and batch commands require `--yes`. `--debug` writes one
 redacted request line per call to stderr.
 
+## Command coverage
+
+The command-by-command comparison with the official CLI is in
+[`docs/compatibility.md`](docs/compatibility.md).
+
 ## Inbox and project validation
 
 `GET /project` does not include Inbox. `project list` appends it and exposes its
