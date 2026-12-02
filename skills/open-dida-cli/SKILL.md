@@ -109,7 +109,8 @@ keeps its case but must match `name` after lowercasing. Delete scope matters:
 - `scope=0`: deletes from the tag library and removes it from all accessible tasks.
 - `scope=1`: keeps the tag record and clears links from non-shared tasks only.
 
-`tag merge` and `comment update` use the private web channel.
+`tag merge` and `comment update` use the private web channel. `tag merge`
+requires `--yes`: the source tag disappears from every task that carried it.
 
 ## Comments
 
@@ -127,12 +128,18 @@ odida project group list --json
 odida project column list <projectId> --json
 odida project in-all <projectId> --value false --yes
 odida smart-list list --json
+odida smart-list create --id <id> --name "Today" --rule '{"type":"today"}'
+odida smart-list update --id <id> --name "Today" --rule '{"type":"today"}'
+odida smart-list delete --id <id> --yes
 odida stats general --json
 odida settings get --json
 ```
 
 `project in-all` reads the full project profile from the web snapshot and sends
-it back with only `inAll` changed.
+it back with only `inAll` changed. Its `--dry-run` prints the request with the
+project id only, because the dry run must not read the snapshot.
+
+`smart-list delete` requires `--yes`. The rule argument must be a JSON string.
 
 ## Habits, focus, calendars, countdowns, preferences
 
