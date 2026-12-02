@@ -20,8 +20,9 @@ command. If a command fails with `AUTH`, check which channel it needs.
 
 ## Global flags
 
-All commands accept `--json` for a single JSON envelope
-`{ ok, command, data?, meta?, error? }`. Writes accept `--dry-run`, which prints
+Every call writes a single JSON envelope `{ ok, command, data?, meta?, error? }`;
+`--json` is accepted for explicitness. `--debug` adds one redacted request
+line per call to stderr. Writes accept `--dry-run`, which prints
 the exact request and makes no network call. Destructive commands require
 `--yes`; without it they exit with code 5 (`CONFIRMATION`).
 

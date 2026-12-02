@@ -22,6 +22,10 @@ export const OPENAPI_HINT = 'store the OpenAPI token first: odida auth token --t
 const WEB_HINT =
   'store the web session first: odida auth web --token-stdin < web.json';
 
+function debugSink(ctx: CommandContext): ((line: string) => void) | undefined {
+  return ctx.debug ? (line) => ctx.stderr.write(`${line}\n`) : undefined;
+}
+
 export function openApiFor(
   ctx: CommandContext,
   command: string,
@@ -38,7 +42,7 @@ export function openApiFor(
       hint: OPENAPI_HINT,
     });
   }
-  return new OpenApiClient(token);
+  return new OpenApiClient(token, undefined, debugSink(ctx));
 }
 
 export function webFor(ctx: CommandContext, command: string, deps: CommandDeps): ApiClient {
@@ -53,7 +57,7 @@ export function webFor(ctx: CommandContext, command: string, deps: CommandDeps):
       hint: WEB_HINT,
     });
   }
-  return new WebClient(credentials);
+  return new WebClient(credentials, undefined, debugSink(ctx));
 }
 
 /** Renders an error through the shared envelope and unwinds the command. */

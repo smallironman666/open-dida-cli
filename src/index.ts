@@ -62,7 +62,7 @@ export function buildProgram({
     .name(PROGRAM_NAME)
     .description('Agent-friendly command line interface for Dida365 (TickTick)')
     .version(VERSION, '--version', 'print the version number')
-    .option('--json', 'write machine-readable JSON envelopes', false)
+    .option('--json', 'write JSON envelopes (the only output format)', false)
     .option('--dry-run', 'show what would change without calling the Dida365 API', false)
     .option('--yes', 'skip interactive confirmation prompts', false)
     .option('--debug', 'write request diagnostics to stderr', false)

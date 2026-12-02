@@ -1,4 +1,5 @@
 import type { WebCredentials } from '../config/store.js';
+import { redactText } from '../cli/redact.js';
 import { buildTransportRequest, executeRequest, type ChannelDefinition } from './client-core.js';
 import { FetchTransport } from './fetch-transport.js';
 import { HttpError, type RequestSpec, type Transport } from './types.js';
@@ -23,8 +24,13 @@ const BROWSER_USER_AGENT =
 export class WebClient {
   private readonly credentials: WebCredentials;
   private readonly transport: Transport;
+  private readonly debug?: (line: string) => void;
 
-  constructor(credentials: WebCredentials, transport: Transport = new FetchTransport()) {
+  constructor(
+    credentials: WebCredentials,
+    transport: Transport = new FetchTransport(),
+    debug?: (line: string) => void,
+  ) {
     if (
       credentials.t.length === 0 ||
       credentials.csrfToken.length === 0 ||
@@ -38,6 +44,7 @@ export class WebClient {
       device: credentials.device,
     });
     this.transport = transport;
+    this.debug = debug;
     Object.freeze(this);
   }
 
@@ -50,6 +57,7 @@ export class WebClient {
       'User-Agent': BROWSER_USER_AGENT,
     });
 
+    this.debug?.(`${request.method} ${redactText(request.url)}`);
     return (await executeRequest(this.transport, request)) as T;
   }
 }

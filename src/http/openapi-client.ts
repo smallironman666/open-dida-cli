@@ -1,3 +1,4 @@
+import { redactText } from '../cli/redact.js';
 import { buildTransportRequest, executeRequest, type ChannelDefinition } from './client-core.js';
 import { FetchTransport } from './fetch-transport.js';
 import { HttpError, type RequestSpec, type Transport } from './types.js';
@@ -18,13 +19,19 @@ const OPEN_API_CHANNEL: ChannelDefinition = Object.freeze({
 export class OpenApiClient {
   private readonly authorization: string;
   private readonly transport: Transport;
+  private readonly debug?: (line: string) => void;
 
-  constructor(token: string, transport: Transport = new FetchTransport()) {
+  constructor(
+    token: string,
+    transport: Transport = new FetchTransport(),
+    debug?: (line: string) => void,
+  ) {
     if (token.length === 0) {
       throw new HttpError('AUTH', 'open api token is empty');
     }
     this.authorization = `Bearer ${token}`;
     this.transport = transport;
+    this.debug = debug;
     Object.freeze(this);
   }
 
@@ -34,6 +41,7 @@ export class OpenApiClient {
       Authorization: this.authorization,
     });
 
+    this.debug?.(`${request.method} ${redactText(request.url)}`);
     return (await executeRequest(this.transport, request)) as T;
   }
 }

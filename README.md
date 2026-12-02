@@ -61,9 +61,10 @@ odida preference  get
 odida batch       create
 ```
 
-Run `odida <command> --help` for the exact options. `--json` writes one stable
-envelope per call; writes accept `--dry-run`; destructive commands require
-`--yes`.
+Run `odida <command> --help` for the exact options. Every call writes one
+stable JSON envelope; `--json` is accepted for explicitness. Writes accept
+`--dry-run`; destructive commands require `--yes`. `--debug` writes one
+redacted request line per call to stderr.
 
 ## Inbox and project validation
 
