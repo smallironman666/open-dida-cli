@@ -36,7 +36,7 @@
 | `project in-all` | 私有 Web API | 清单是否进入「今天/全部」汇总 |
 | `tag merge` | 私有 Web API | 把一个标签合并进另一个；需要 `--yes` |
 | `trash list` | 私有 Web API | 回收站列表 |
-| `closed list` | 私有 Web API | 放弃任务的关闭历史 |
+| `closed list` | 私有 Web API | 单个项目在时间区间内的已完成任务历史（服务端返回 status=2，不接受 status 过滤） |
 | `smart-list list/create/update/delete` | 私有 Web API | 智能清单；写入的 `rule` 是 JSON 字符串 |
 | `stats general` / `settings get` | 私有 Web API | 统计与设置读取 |
 | `batch create` | CLI 层编排 | 从 JSON 文件批量创建任务，逐条读回；不调用 `/api/v2/batch/*` |

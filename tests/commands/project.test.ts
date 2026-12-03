@@ -44,7 +44,7 @@ function transportOf(responses: Array<{ status: number; data: unknown }>): Trans
 describe('project and inbox commands', () => {
   it('project list --json appends Inbox and reports meta.inboxId', async () => {
     const transport = transportOf([
-      { status: 200, data: { userId: 'u42' } },
+      { status: 200, data: { tasks: [{ id: 't1', projectId: 'inboxu42' }] } },
       { status: 200, data: [{ id: 'p1', name: 'One' }] },
     ]);
     const result = await run(['project', 'list', '--json'], transport);
@@ -57,23 +57,24 @@ describe('project and inbox commands', () => {
       { id: 'p1', name: 'One' },
       { id: 'inboxu42', name: 'Inbox', inbox: true },
     ]);
-    expect(transport.requests).not.toContain(
+    expect(transport.requests[0]).toBe(
       'https://api.dida365.com/open/v1/project/inbox/data',
     );
   });
 
   it('inbox tasks reads the inbox data endpoint', async () => {
     const transport = transportOf([
-      { status: 200, data: { userId: 'u42' } },
-      { status: 200, data: { tasks: [{ id: 't1' }] } },
+      { status: 200, data: { tasks: [{ id: 't1', projectId: 'inboxu42' }] } },
     ]);
     const result = await run(['inbox', 'tasks', '--json'], transport);
 
     expect(result.code).toBe(0);
-    expect(JSON.parse(result.stdout).data).toEqual({ tasks: [{ id: 't1' }] });
-    expect(transport.requests[1]).toBe(
-      'https://api.dida365.com/open/v1/project/inboxu42/data',
-    );
+    expect(JSON.parse(result.stdout).data).toEqual({
+      tasks: [{ id: 't1', projectId: 'inboxu42' }],
+    });
+    expect(transport.requests).toEqual([
+      'https://api.dida365.com/open/v1/project/inbox/data',
+    ]);
   });
 
   it('project get and project data read their endpoints', async () => {
@@ -112,8 +113,8 @@ describe('project and inbox commands', () => {
     expect(err.join('')).toBe('');
   });
 
-  it('reports AUTH when neither profile nor injection yields an inbox id', async () => {
-    const transport = transportOf([{ status: 200, data: {} }]);
+  it('reports AUTH when the inbox endpoints are not readable', async () => {
+    const transport = transportOf([]);
     const result = await run(['inbox', 'tasks', '--json'], transport);
 
     expect(result.code).toBe(2);

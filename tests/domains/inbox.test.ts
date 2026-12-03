@@ -21,37 +21,40 @@ function transportOf(responses: Array<{ status: number; data: unknown }>): Trans
 }
 
 describe('inbox domain', () => {
-  it('resolves userId from profile and caches it', async () => {
+  it('reads the inbox alias and caches the real project id from its tasks', async () => {
     const transport = transportOf([
-      { status: 200, data: { userId: 'u42', id: 'u42' } },
-      { status: 200, data: { tasks: [] } },
+      { status: 200, data: { tasks: [{ id: 't1', projectId: 'inboxu42' }] } },
     ]);
     const client = new OpenApiClient('token', transport);
 
     await expect(resolveInboxId(client)).resolves.toBe('inboxu42');
     await expect(resolveInboxId(client)).resolves.toBe('inboxu42');
     expect(transport.requests).toEqual([
-      'https://api.dida365.com/open/v1/user/profile',
+      'https://api.dida365.com/open/v1/project/inbox/data',
     ]);
   });
 
-  it('falls back to injected inbox0 only when profile has no userId', async () => {
-    const transport = transportOf([
-      { status: 200, data: {} },
-      { status: 200, data: { tasks: [] } },
-    ]);
+  it('keeps the alias when the Inbox is empty', async () => {
+    const transport = transportOf([{ status: 200, data: { tasks: [] } }]);
+    const client = new OpenApiClient('token', transport);
+
+    await expect(resolveInboxId(client)).resolves.toBe('inbox');
+  });
+
+  it('prefers an injected id over the alias', async () => {
+    const transport = transportOf([{ status: 200, data: { tasks: [] } }]);
     const client = new OpenApiClient('token', transport);
 
     await expect(resolveInboxId(client, { envInboxId: 'inbox0' })).resolves.toBe('inbox0');
     expect(transport.requests).toEqual([
-      'https://api.dida365.com/open/v1/user/profile',
       'https://api.dida365.com/open/v1/project/inbox0/data',
     ]);
   });
 
-  it('returns a deterministic AUTH or USAGE error when no userId or injected id exists', async () => {
-    const transport = transportOf([{ status: 200, data: {} }]);
+  it('fails with AUTH when no inbox candidate is readable', async () => {
+    const transport = transportOf([]);
     const client = new OpenApiClient('token', transport);
+
     await expect(resolveInboxId(client)).rejects.toMatchObject({ code: 'AUTH' });
   });
 
@@ -63,7 +66,7 @@ describe('inbox domain', () => {
 
   it('appends Inbox to project list and deduplicates by id', async () => {
     const transport = transportOf([
-      { status: 200, data: { userId: 'u42' } },
+      { status: 200, data: { tasks: [{ id: 't1', projectId: 'inboxu42' }] } },
       { status: 200, data: [{ id: 'p1', name: 'One' }] },
     ]);
     const client = new OpenApiClient('token', transport);
@@ -77,7 +80,7 @@ describe('inbox domain', () => {
 
   it('does not duplicate an Inbox entry already present in the payload', async () => {
     const transport = transportOf([
-      { status: 200, data: { userId: 'u42' } },
+      { status: 200, data: { tasks: [{ id: 't1', projectId: 'inboxu42' }] } },
       { status: 200, data: [{ id: 'p1', name: 'One' }, { id: 'inboxu42', name: '' }] },
     ]);
     const client = new OpenApiClient('token', transport);

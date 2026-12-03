@@ -16,6 +16,7 @@ export interface InboxOptions {
 }
 
 const INBOX_PREFIX = 'inbox';
+const INBOX_ALIAS = 'inbox';
 const INBOX_NAME = 'Inbox';
 
 /** Inbox ids are stable for the lifetime of a client, so resolve once. */
@@ -31,18 +32,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Accepts the userId spellings seen across profile payloads. */
-function readUserId(payload: unknown): string | undefined {
-  if (!isRecord(payload)) {
+/** Reads the Inbox payload and derives the account's real Inbox project id. */
+async function probeInbox(
+  client: ApiClient,
+  candidate: string,
+): Promise<{ id: string; data: unknown }> {
+  const data = await client.request<unknown>(buildInboxData(candidate));
+  return { id: inboxIdFromData(data) ?? candidate, data };
+}
+
+/**
+ * The official API resolves the literal `inbox` alias but has no endpoint that
+ * returns the account user id, so the real id comes from the Inbox tasks.
+ */
+function inboxIdFromData(payload: unknown): string | undefined {
+  if (!isRecord(payload) || !Array.isArray(payload.tasks)) {
     return undefined;
   }
-  for (const key of ['userId', 'user_id', 'id']) {
-    const value = payload[key];
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return String(value);
-    }
-    if (typeof value === 'string' && value.trim().length > 0) {
-      return value.trim();
+  for (const task of payload.tasks) {
+    if (isRecord(task) && typeof task.projectId === 'string' && task.projectId.startsWith(INBOX_PREFIX)) {
+      return task.projectId;
     }
   }
   return undefined;
@@ -58,9 +67,9 @@ function injectedInboxId(options: InboxOptions): string | undefined {
 }
 
 /**
- * Resolves the Inbox project id. The profile is the only source of the user
- * id; `inbox0` is used only when it was injected explicitly. The candidate is
- * verified against its data endpoint before it is cached.
+ * Resolves the Inbox project id. An injected id wins; otherwise the `inbox`
+ * alias is read and its tasks reveal the real id. An empty Inbox keeps the
+ * alias, which the official API accepts on task paths.
  */
 export async function resolveInboxId(
   client: ApiClient,
@@ -71,52 +80,26 @@ export async function resolveInboxId(
     return cached;
   }
 
-  let fromProfile: string | undefined;
-  try {
-    const profile = await client.request<unknown>({ method: 'GET', path: '/user/profile' });
-    const userId = readUserId(profile);
-    if (userId !== undefined) {
-      fromProfile = `${INBOX_PREFIX}${userId}`;
-    }
-  } catch (error) {
-    // A missing profile endpoint must not hide an explicitly injected id.
-    if (injectedInboxId(options) === undefined) {
-      throw new HttpError(
-        'AUTH',
-        'cannot determine the Inbox project id: the user profile is not readable and DIDA_INBOX_ID is not set',
-        { cause: error },
-      );
-    }
-  }
-
-  if (fromProfile !== undefined) {
-    inboxCache.set(client, fromProfile);
-    return fromProfile;
-  }
-
   const injected = injectedInboxId(options);
-  if (injected === undefined) {
-    throw new HttpError(
-      'AUTH',
-      'cannot determine the Inbox project id: the profile has no user id and DIDA_INBOX_ID is not set',
-    );
-  }
+  const candidates = injected !== undefined ? [injected] : [INBOX_ALIAS, `${INBOX_ALIAS}0`];
 
-  // An injected id is not derived from the account, so prove it is readable
-  // before caching it and reuse that payload for `inbox tasks`.
-  try {
-    inboxDataCache.set(client, await client.request<unknown>(buildInboxData(injected)));
-  } catch (error) {
-    if (error instanceof HttpError) {
-      throw error;
+  let lastError: unknown;
+  for (const candidate of candidates) {
+    try {
+      const { id, data } = await probeInbox(client, candidate);
+      inboxDataCache.set(client, data);
+      inboxCache.set(client, id);
+      return id;
+    } catch (error) {
+      lastError = error;
     }
-    throw new HttpError('AUTH', `cannot read the Inbox project data for ${injected}`, {
-      cause: error,
-    });
   }
 
-  inboxCache.set(client, injected);
-  return injected;
+  throw new HttpError(
+    'AUTH',
+    'cannot determine the Inbox project id: the inbox data endpoint is not readable and DIDA_INBOX_ID is not set',
+    { cause: lastError },
+  );
 }
 
 /**

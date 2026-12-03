@@ -92,8 +92,9 @@ differs. Updating a repeating task first reads it and preserves `repeatFlag`,
   is still readable, the result is `{ "removed": false, "note": "... abandon ..." }`.
   It requires `--yes`.
 - `trash list` reads the private trash page and is read-only.
-- `closed list` covers abandoned history only; completed tasks use
-  `task completed`.
+- `closed list` reads one project's completed history in a date range. The web
+  endpoint takes Beijing wall-clock time and answers with `status=2` tasks; it
+  ignores a `status` filter, so the command does not send one.
 
 ## Tags
 

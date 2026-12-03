@@ -21,15 +21,15 @@ describe('private smart list', () => {
 });
 
 describe('closed, stats and settings', () => {
-  it('requires full date-time values for closed history', () => {
+  it('converts the closed range to Beijing wall-clock time without a status filter', () => {
     expect(
-      buildClosedList(['p1'], '2026-01-01T00:00:00Z', '2026-01-31T00:00:00Z', -1),
+      buildClosedList(['p1'], '2026-01-01T00:00:00Z', '2026-01-31T16:00:00Z'),
     ).toEqual({
       method: 'GET',
       path: '/project/p1/closed',
-      query: { from: '2026-01-01T00:00:00Z', to: '2026-01-31T00:00:00Z', status: -1 },
+      query: { from: '2026-01-01 08:00:00', to: '2026-02-01 00:00:00' },
     });
-    expect(() => buildClosedList(['p1'], '2026-01-01', '2026-01-31T00:00:00Z', -1))
+    expect(() => buildClosedList(['p1'], '2026-01-01', '2026-01-31T00:00:00Z'))
       .toThrowError(/full date-time/);
   });
 
