@@ -44,7 +44,7 @@ describe('habit builders', () => {
     expect(buildHabitCheckins(['h1', 'h2'], 20260101, 20260131)).toEqual({
       method: 'GET',
       path: '/habit/checkins',
-      query: { habitIds: 'h1,h2', from: 20260101, to: 20260131 },
+      query: { habitIds: 'h1,h2', from: 20260101, to: 20260201 },
     });
   });
 

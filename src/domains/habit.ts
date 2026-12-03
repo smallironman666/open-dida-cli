@@ -68,6 +68,22 @@ export function buildHabitCheckin(habitId: string, input: HabitCheckinInput): Re
   return { method: 'POST', path: `/habit/${habitId}/checkin`, body: input };
 }
 
+/**
+ * The checkins endpoint treats `to` as exclusive, so the caller's inclusive
+ * end stamp is sent as the next day.
+ */
+function nextStamp(stamp: number): number {
+  const text = String(stamp).padStart(8, '0');
+  const date = new Date(
+    `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)}T00:00:00Z`,
+  );
+  date.setUTCDate(date.getUTCDate() + 1);
+  const pad = (part: number): string => String(part).padStart(2, '0');
+  return Number(
+    `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}`,
+  );
+}
+
 export function buildHabitCheckins(
   habitIds: string[],
   from: number,
@@ -76,6 +92,6 @@ export function buildHabitCheckins(
   return {
     method: 'GET',
     path: '/habit/checkins',
-    query: { habitIds: habitIds.join(','), from, to },
+    query: { habitIds: habitIds.join(','), from, to: nextStamp(to) },
   };
 }
