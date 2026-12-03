@@ -38,5 +38,14 @@
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
     "vitest": "^4.1.12"
+  },
+  "author": "open-dida-cli contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/smallironman666/open-dida-cli.git"
+  },
+  "homepage": "https://github.com/smallironman666/open-dida-cli#readme",
+  "bugs": {
+    "url": "https://github.com/smallironman666/open-dida-cli/issues"
   }
 }
