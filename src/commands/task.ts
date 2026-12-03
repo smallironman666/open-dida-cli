@@ -106,6 +106,7 @@ function taskWriteFields(options: Record<string, unknown>): Partial<TaskCreateIn
   const startDate = parseDateOption(options.startDate as string | undefined, '--start-date');
   const dueDate = parseDateOption(options.dueDate as string | undefined, '--due-date');
   return {
+    title: options.title as string | undefined,
     parentId: options.parentId as string | undefined,
     content: options.content as string | undefined,
     desc: options.desc as string | undefined,

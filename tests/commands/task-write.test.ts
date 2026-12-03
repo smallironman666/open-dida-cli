@@ -238,4 +238,19 @@ describe('task write commands', () => {
     expect(result.code).toBe(0);
     expect(JSON.parse(result.stdout).data.request.body.dueDate).toBe('2026-01-31T09:00:00Z');
   });
+
+  it('task update sends the new title in the request body', async () => {
+    const { transport } = recording([]);
+    const result = await run(
+      ['task', 'update', 't1', '--project', 'p1', '--title', 'Renamed', '--dry-run', '--json'],
+      transport,
+    );
+
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout).data.request.body).toMatchObject({
+      id: 't1',
+      projectId: 'p1',
+      title: 'Renamed',
+    });
+  });
 });
