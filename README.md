@@ -1,5 +1,7 @@
 # open-dida-cli
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 An agent-friendly command line interface for Dida365 (TickTick), with strict
 separation between the official OpenAPI and the private web API.
 
