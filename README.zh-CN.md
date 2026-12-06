@@ -15,20 +15,20 @@
 npm install -g open-dida-cli
 ```
 
-`odida` 与 `open-dida` 指向同一个可执行文件。
+`opendida` 与 `open-dida` 指向同一个可执行文件。
 
 ## 认证
 
 官方通道（任务、清单、标签、评论、习惯、专注、日历、倒数日、偏好）：
 
 ```bash
-printf '%s' "$DIDA365_TOKEN" | odida auth token --token-stdin
+printf '%s' "$DIDA365_TOKEN" | opendida auth token --token-stdin
 ```
 
 私有 web 通道（智能清单、回收站、按项目的完成历史、统计、设置、标签合并、评论更新、`project in-all`）：
 
 ```bash
-printf '%s' '{"t":"...","csrfToken":"...","device":"..."}' | odida auth web --token-stdin
+printf '%s' '{"t":"...","csrfToken":"...","device":"..."}' | opendida auth web --token-stdin
 ```
 
 `auth status` 只报告两条通道是否已配置，不打印任何凭据。环境变量优先于文件：`DIDA365_TOKEN`、`DIDA_WEB_COOKIE_T`、`DIDA_WEB_CSRF_TOKEN`、`DIDA_WEB_DEVICE`。
@@ -36,29 +36,29 @@ printf '%s' '{"t":"...","csrfToken":"...","device":"..."}' | odida auth web --to
 ## 命令总览
 
 ```text
-odida auth        token | web | status | logout
-odida inbox       tasks
-odida project     list | get | data | members | create | update | delete | in-all
+opendida auth        token | web | status | logout
+opendida inbox       tasks
+opendida project     list | get | data | members | create | update | delete | in-all
                   group list|create|update|delete
                   column list|create|update
-odida task        get | list | search | filter | completed | create | update |
+opendida task        get | list | search | filter | completed | create | update |
                   complete | complete-batch | abandon | delete | move | assign | unassign
                   comment list|add|delete|update
-odida tag         list | create | update | rename | delete | merge
-odida trash       list
-odida closed      list
-odida stats       general
-odida settings    get
-odida smart-list  list | create | update | delete
-odida habit       get | list | section list | create | update | checkin | checkins
-odida focus       get | list | create | update | delete
-odida calendar    account list | event query
-odida countdown   list
-odida preference  get
-odida batch       create
+opendida tag         list | create | update | rename | delete | merge
+opendida trash       list
+opendida closed      list
+opendida stats       general
+opendida settings    get
+opendida smart-list  list | create | update | delete
+opendida habit       get | list | section list | create | update | checkin | checkins
+opendida focus       get | list | create | update | delete
+opendida calendar    account list | event query
+opendida countdown   list
+opendida preference  get
+opendida batch       create
 ```
 
-各命令的完整参数用 `odida <command> --help` 查看。每次调用输出一个稳定的 JSON 信封；`--json` 可以显式指定。写命令支持 `--dry-run`；破坏性命令与批量命令需要 `--yes`。`--debug` 会为每次调用向 stderr 写一行脱敏后的请求。
+各命令的完整参数用 `opendida <command> --help` 查看。每次调用输出一个稳定的 JSON 信封；`--json` 可以显式指定。写命令支持 `--dry-run`；破坏性命令与批量命令需要 `--yes`。`--debug` 会为每次调用向 stderr 写一行脱敏后的请求。
 
 ## 命令覆盖对照
 

@@ -1,4 +1,5 @@
 import type { Command } from 'commander';
+import { PROGRAM_NAME } from '../cli/identity.js';
 import type { CommandContext } from '../cli/context.js';
 import {
   clearOpenapiToken,
@@ -23,10 +24,10 @@ const LOGOUT_TARGETS = ['openapi', 'web', 'all'] as const;
 type LogoutTarget = (typeof LOGOUT_TARGETS)[number];
 
 const TOKEN_HINT =
-  'pipe the token into stdin: odida auth token --token-stdin < token.txt';
+  `pipe the token into stdin: ${PROGRAM_NAME} auth token --token-stdin < token.txt`;
 const WEB_HINT =
   'pipe a JSON object with the t, csrfToken and device fields into stdin: ' +
-  'odida auth web --token-stdin < web.json';
+  `${PROGRAM_NAME} auth web --token-stdin < web.json`;
 
 interface TokenOptions {
   tokenStdin?: boolean;

@@ -16,7 +16,7 @@ separation between the official OpenAPI and the private web API.
 npm install -g open-dida-cli
 ```
 
-Both `odida` and `open-dida` point at the same binary.
+Both `opendida` and `open-dida` point at the same binary.
 
 ## Authentication
 
@@ -24,14 +24,14 @@ Official channel (tasks, projects, tags, comments, habits, focus, calendars,
 countdowns, preferences):
 
 ```bash
-printf '%s' "$DIDA365_TOKEN" | odida auth token --token-stdin
+printf '%s' "$DIDA365_TOKEN" | opendida auth token --token-stdin
 ```
 
 Private web channel (smart lists, trash, closed history, statistics, settings,
 tag merge, comment update, `project in-all`):
 
 ```bash
-printf '%s' '{"t":"...","csrfToken":"...","device":"..."}' | odida auth web --token-stdin
+printf '%s' '{"t":"...","csrfToken":"...","device":"..."}' | opendida auth web --token-stdin
 ```
 
 `auth status` reports whether each channel is configured, without printing any
@@ -41,29 +41,29 @@ credential. Environment variables win over files: `DIDA365_TOKEN`,
 ## Command overview
 
 ```text
-odida auth        token | web | status | logout
-odida inbox       tasks
-odida project     list | get | data | members | create | update | delete | in-all
+opendida auth        token | web | status | logout
+opendida inbox       tasks
+opendida project     list | get | data | members | create | update | delete | in-all
                   group list|create|update|delete
                   column list|create|update
-odida task        get | list | search | filter | completed | create | update |
+opendida task        get | list | search | filter | completed | create | update |
                   complete | complete-batch | abandon | delete | move | assign | unassign
                   comment list|add|delete|update
-odida tag         list | create | update | rename | delete | merge
-odida trash       list
-odida closed      list
-odida stats       general
-odida settings    get
-odida smart-list  list | create | update | delete
-odida habit       get | list | section list | create | update | checkin | checkins
-odida focus       get | list | create | update | delete
-odida calendar    account list | event query
-odida countdown   list
-odida preference  get
-odida batch       create
+opendida tag         list | create | update | rename | delete | merge
+opendida trash       list
+opendida closed      list
+opendida stats       general
+opendida settings    get
+opendida smart-list  list | create | update | delete
+opendida habit       get | list | section list | create | update | checkin | checkins
+opendida focus       get | list | create | update | delete
+opendida calendar    account list | event query
+opendida countdown   list
+opendida preference  get
+opendida batch       create
 ```
 
-Run `odida <command> --help` for the exact options. Every call writes one
+Run `opendida <command> --help` for the exact options. Every call writes one
 stable JSON envelope; `--json` is accepted for explicitness. Writes accept
 `--dry-run`; destructive and batch commands require `--yes`. `--debug` writes one
 redacted request line per call to stderr.

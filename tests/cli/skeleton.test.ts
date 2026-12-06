@@ -34,20 +34,20 @@ describe('cli skeleton', () => {
     const { code, io } = await run([]);
     expect(code).toBe(1);
     expect(io.stdout).toBe('');
-    expect(io.stderr).toContain('Usage: odida');
+    expect(io.stderr).toContain('Usage: opendida');
     expect(io.stderr).not.toContain('"ok":false');
   });
 
   it('uses the short entry name in help output', async () => {
     const { code, io } = await run(['--help']);
     expect(code).toBe(0);
-    expect(io.stdout).toContain('Usage: odida');
+    expect(io.stdout).toContain('Usage: opendida');
     expect(io.stdout).not.toContain('open-dida-cli');
   });
 
   it('points users at the short entry name in the usage hint', async () => {
     const { io } = await run(['bogus']);
-    expect(JSON.parse(io.stderr).error.hint).toContain('odida --help');
+    expect(JSON.parse(io.stderr).error.hint).toContain('opendida --help');
     expect(JSON.parse(io.stderr).error.hint).not.toContain('open-dida-cli');
   });
 
@@ -91,7 +91,7 @@ describe('command mounting convention', () => {
     const { code, io } = await run([], [registerPing]);
     expect(code).toBe(1);
     expect(io.stdout).toBe('');
-    expect(io.stderr).toContain('Usage: odida');
+    expect(io.stderr).toContain('Usage: opendida');
     expect(io.stderr).not.toContain('"ok":false');
   });
 
@@ -167,8 +167,9 @@ describe('package metadata', () => {
     readFileSync(new URL('../../package-lock.json', import.meta.url), 'utf8'),
   ) as { packages?: Record<string, { version?: string; engines?: Record<string, string> }> };
 
-  it('exposes both odida and open-dida entry points', () => {
+  it('exposes opendida as the primary entry point with two aliases', () => {
     expect(pkg.bin).toEqual({
+      opendida: './dist/index.js',
       odida: './dist/index.js',
       'open-dida': './dist/index.js',
     });

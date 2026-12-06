@@ -1,4 +1,5 @@
 import type { Command } from 'commander';
+import { PROGRAM_NAME } from '../cli/identity.js';
 import type { CommandContext } from '../cli/context.js';
 import {
   assertValidDate,
@@ -449,7 +450,7 @@ export function registerTask(
           ctx.fail(command, {
             code: 'CONFIRMATION',
             message: 'task delete requires --yes',
-            hint: 'prefer `odida task abandon <projectId> <taskId>` to hide a task',
+            hint: `prefer \`${PROGRAM_NAME} task abandon <projectId> <taskId>\` to hide a task`,
           });
         }
         const client = openApiFor(ctx, command, deps);

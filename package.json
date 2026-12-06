@@ -8,6 +8,7 @@
     "node": ">=20"
   },
   "bin": {
+    "opendida": "./dist/index.js",
     "odida": "./dist/index.js",
     "open-dida": "./dist/index.js"
   },

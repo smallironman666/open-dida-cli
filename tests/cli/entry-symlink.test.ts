@@ -28,6 +28,6 @@ describe.skipIf(!existsSync(built))('built entry point', () => {
 
     const out = execFileSync(process.execPath, [link, '--help'], { encoding: 'utf8' });
 
-    expect(out).toContain('Usage: odida');
+    expect(out).toContain('Usage: opendida');
   });
 });

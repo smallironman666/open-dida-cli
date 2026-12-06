@@ -9,6 +9,7 @@ import {
   type CommandRegistrar,
   type GlobalOptions,
 } from './cli/context.js';
+import { PROGRAM_NAME } from './cli/identity.js';
 import { CliExit, EXIT } from './cli/errors.js';
 import { printErr, type OutputWriter } from './cli/output.js';
 import { registerAuth } from './commands/auth.js';
@@ -30,7 +31,6 @@ import { registerBatch } from './commands/batch.js';
 const requireFromHere = createRequire(import.meta.url);
 const { version: VERSION } = requireFromHere('../package.json') as { version: string };
 
-const PROGRAM_NAME = 'odida';
 const HELP_HINT = `run \`${PROGRAM_NAME} --help\` for usage`;
 
 /**
