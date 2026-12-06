@@ -169,9 +169,9 @@ describe('package metadata', () => {
 
   it('exposes opendida as the primary entry point with two aliases', () => {
     expect(pkg.bin).toEqual({
-      opendida: './dist/index.js',
-      odida: './dist/index.js',
-      'open-dida': './dist/index.js',
+      opendida: 'dist/index.js',
+      odida: 'dist/index.js',
+      'open-dida': 'dist/index.js',
     });
   });
 
