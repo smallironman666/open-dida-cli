@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { Command, CommanderError } from 'commander';
 import {
   createCommandContext,
@@ -171,9 +172,20 @@ function describeAttempt(program: Command, argv: string[]): string {
   return positional.length > 0 ? positional.join(' ') : program.name();
 }
 
+/**
+ * npm links a global bin to the package file, so `process.argv[1]` is a
+ * symlink while `import.meta.url` is the real path. Compare real paths.
+ */
 function isDirectRun(): boolean {
   const entry = process.argv[1];
-  return entry !== undefined && import.meta.url === pathToFileURL(entry).href;
+  if (entry === undefined) {
+    return false;
+  }
+  try {
+    return realpathSync(entry) === fileURLToPath(import.meta.url);
+  } catch {
+    return false;
+  }
 }
 
 if (isDirectRun()) {
