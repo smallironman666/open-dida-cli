@@ -17,6 +17,8 @@ npm install -g open-dida-cli
 
 `opendida` 与 `open-dida` 指向同一个可执行文件。
 
+包页面与版本历史：[npmjs.com/package/open-dida-cli](https://www.npmjs.com/package/open-dida-cli?activeTab=versions)
+
 ## 认证
 
 官方通道（任务、清单、标签、评论、习惯、专注、日历、倒数日、偏好）：

@@ -18,6 +18,8 @@ npm install -g open-dida-cli
 
 Both `opendida` and `open-dida` point at the same binary.
 
+Package page and version history: [npmjs.com/package/open-dida-cli](https://www.npmjs.com/package/open-dida-cli?activeTab=versions)
+
 ## Authentication
 
 Official channel (tasks, projects, tags, comments, habits, focus, calendars,
