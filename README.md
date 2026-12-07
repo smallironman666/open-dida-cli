@@ -2,6 +2,20 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
+<p align="center">
+  <a href="https://www.npmjs.com/package/open-dida-cli"><img alt="npm" src="https://img.shields.io/npm/v/open-dida-cli?style=for-the-badge&label=npm&color=CB3837" /></a>
+  &nbsp;
+  <a href="https://www.npmjs.com/package/open-dida-cli?activeTab=versions"><img alt="Install" src="https://img.shields.io/badge/install-global-111827?style=for-the-badge" /></a>
+  &nbsp;
+  <a href="#authentication"><img alt="Channels" src="https://img.shields.io/badge/channels-2-0EA5E9?style=for-the-badge" /></a>
+  &nbsp;
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-6B7280?style=for-the-badge" /></a>
+  &nbsp;
+  <a href="https://nodejs.org"><img alt="Node" src="https://img.shields.io/badge/node-20%2B-339933?style=for-the-badge" /></a>
+  &nbsp;
+  <a href="https://github.com/smallironman666/open-dida-cli"><img alt="Stars" src="https://img.shields.io/github/stars/smallironman666/open-dida-cli?style=for-the-badge&label=stars&color=6B7280" /></a>
+</p>
+
 An agent-friendly command line interface for Dida365 (TickTick), with strict
 separation between the official OpenAPI and the private web API.
 
